@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '../../config/supabase';
 import { useAuth } from '../../context/AuthContext';
+import { isValidUUID } from '../../services/tenantRbacService';
 import { 
   Users, 
   UserPlus, 
@@ -25,7 +26,7 @@ export interface Colaborador {
 }
 
 export function ColaboradoresManager() {
-  const { tenant, roles } = useAuth();
+  const { tenant, roles, user } = useAuth();
   const [colaboradores, setColaboradores] = useState<Colaborador[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [modalOpen, setModalOpen] = useState<boolean>(false);
@@ -40,6 +41,24 @@ export function ColaboradoresManager() {
   const cargarColaboradores = async () => {
     if (!tenant) return;
     setIsLoading(true);
+
+    if (!isValidUUID(tenant.id)) {
+      setColaboradores([
+        {
+          id: 'usr_owner',
+          email: user?.email || 'administrador@landa360.com',
+          nombreCompleto: user?.nombreCompleto || 'Dueño / Administrador',
+          rolId: 'rol_dueno',
+          rolNombre: 'Dueño / Administrador',
+          estado: 'activo',
+          telefono: '+54 9 11 4455-8899',
+          createdAt: new Date().toISOString()
+        }
+      ]);
+      setIsLoading(false);
+      return;
+    }
+
     try {
       const { data, error } = await supabase
         .from('usuarios')

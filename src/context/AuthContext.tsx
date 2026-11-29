@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { supabase } from '../config/supabase';
 import { Rol, CATALOGO_FUNCIONES } from '../types/rbac';
-import { TenantRecord, rbacService } from '../services/tenantRbacService';
+import { TenantRecord, rbacService, isValidUUID } from '../services/tenantRbacService';
 
 export interface UserSession {
   id: string;
@@ -97,7 +97,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [tenant, setTenantState] = useState<TenantRecord | null>(() => {
     const saved = localStorage.getItem('landa360_active_tenant') || localStorage.getItem('campo360_active_tenant');
     if (saved) {
-      try { return JSON.parse(saved); } catch { return null; }
+      try {
+        const parsed = JSON.parse(saved);
+        if (parsed && parsed.id && !isValidUUID(parsed.id)) {
+          // Migrar IDs locales legacy (ej. tenant_17...) a un UUID compatible con PostgreSQL
+          parsed.id = (typeof crypto !== 'undefined' && crypto.randomUUID)
+            ? crypto.randomUUID()
+            : '00000000-0000-4000-8000-000000000001';
+          localStorage.setItem('landa360_active_tenant', JSON.stringify(parsed));
+        }
+        return parsed;
+      } catch { return null; }
     }
     return null;
   });
@@ -165,12 +175,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const recargarRoles = async () => {
     if (!tenant) return;
     try {
-      const dbRoles = await rbacService.obtenerRoles(tenant.id);
-      if (dbRoles.length > 0) {
-        setRoles(dbRoles);
-      } else {
-        setRoles(ROLES_PREDETERMINADOS(tenant.id));
+      if (isValidUUID(tenant.id)) {
+        const dbRoles = await rbacService.obtenerRoles(tenant.id);
+        if (dbRoles && dbRoles.length > 0) {
+          setRoles(dbRoles);
+          return;
+        }
       }
+      setRoles(ROLES_PREDETERMINADOS(tenant.id));
     } catch {
       setRoles(ROLES_PREDETERMINADOS(tenant.id));
     }

@@ -40,8 +40,17 @@ const DEFAULT_CATEGORIAS: CategoriaGanadera[] = [
   { id: 'cat-6', tenant_id: 'default', nombre: 'Toro', sexo: 'Macho', factor_ev: 1.50, peso_referencia_kg: 750, activo: true },
 ];
 
+const DEFAULT_RODEOS: Rodeo[] = [
+  { id: 'rod-cria', tenant_id: 'default', nombre: 'Rodeo Cría General', finalidad: 'Cría', color_identificador: '#83A653', potrero_id: 'pot-1', potrero_nombre: 'Potrero 1 - La Laguna', observaciones: 'Vacas y vaquillonas de cría', activo: true },
+  { id: 'rod-invernada', tenant_id: 'default', nombre: 'Invernada Novillos', finalidad: 'Invernada / Engorde', color_identificador: '#536747', potrero_id: 'pot-2', potrero_nombre: 'Potrero 2 - El Trébol', observaciones: 'Engorde pastoril', activo: true },
+  { id: 'rod-recria', tenant_id: 'default', nombre: 'Vaquillonas Reposición', finalidad: 'Recría', color_identificador: '#B6A77D', potrero_id: 'pot-3', potrero_nombre: 'Potrero 3 - El Monte', observaciones: 'Hembras para reposición', activo: true },
+];
 
-
+const DEFAULT_POTREROS: PotreroGanadero[] = [
+  { id: 'pot-1', tenant_id: 'default', nombre: 'Potrero 1 - La Laguna', superficie_ha: 110, recurso_forrajero: 'Pastura Cultivada Alfalfa', receptividad_objetivo_ev_ha: 1.0, dias_descanso_actual: 18, activo: true },
+  { id: 'pot-2', tenant_id: 'default', nombre: 'Potrero 2 - El Trébol', superficie_ha: 88, recurso_forrajero: 'Pastura Consociada', receptividad_objetivo_ev_ha: 0.9, dias_descanso_actual: 24, activo: true },
+  { id: 'pot-3', tenant_id: 'default', nombre: 'Potrero 3 - El Monte', superficie_ha: 120, recurso_forrajero: 'Campo Natural', receptividad_objetivo_ev_ha: 0.7, dias_descanso_actual: 32, activo: true },
+];
 
 const DEFAULT_RAZAS: RazaGanadera[] = [
   { id: 'raz-1', tenant_id: 'default', nombre: 'Angus Negro', activo: true },
@@ -65,8 +74,7 @@ export const ganaderiaService = {
     localStorage.removeItem(STORAGE_KEY_MOVIMIENTOS);
     localStorage.removeItem(STORAGE_KEY_COSTOS);
     localStorage.removeItem(STORAGE_KEY_SANIDAD);
-    localStorage.removeItem(STORAGE_KEY_POTREROS);
-    localStorage.removeItem(STORAGE_KEY_RODEOS);
+    // Se conservan los catálogos maestros de potreros y rodeos
   },
 
   // --- MAESTROS PARAMÉTRICOS ---
@@ -98,20 +106,46 @@ export const ganaderiaService = {
   },
 
   getRodeos(): Rodeo[] {
-    const data = localStorage.getItem(STORAGE_KEY_RODEOS);
-    // Purgar rodeos dummy de prueba guardados en versiones previas
-    if (data && (data.includes('Rodeo General') || data.includes('Rodeo Cría General') || data.includes('Invernada') || data.includes('rod-1') || data.includes('rod-4'))) {
-      localStorage.removeItem(STORAGE_KEY_RODEOS);
-      return [];
+    try {
+      const data = localStorage.getItem(STORAGE_KEY_RODEOS);
+      if (data === null) {
+        localStorage.setItem(STORAGE_KEY_RODEOS, JSON.stringify(DEFAULT_RODEOS));
+        return DEFAULT_RODEOS;
+      }
+      const parsed = JSON.parse(data);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return DEFAULT_RODEOS;
     }
-    return data ? JSON.parse(data) : [];
   },
 
   saveRodeo(rodeo: Rodeo): Rodeo[] {
     const list = this.getRodeos();
     const idx = list.findIndex(r => r.id === rodeo.id);
     if (idx >= 0) {
-      list[idx] = rodeo;
+      list[idx] = { ...list[idx], ...rodeo };
+      // Actualizar nombre y potrero en animales asignados
+      try {
+        const animales = this.getAnimales();
+        let changed = false;
+        const actualizados = animales.map(a => {
+          if (a.rodeo_id === rodeo.id) {
+            changed = true;
+            return {
+              ...a,
+              rodeo_nombre: rodeo.nombre,
+              potrero_id: rodeo.potrero_id ?? a.potrero_id,
+              potrero_nombre: rodeo.potrero_nombre ?? a.potrero_nombre
+            };
+          }
+          return a;
+        });
+        if (changed) {
+          localStorage.setItem(STORAGE_KEY_ANIMALES, JSON.stringify(actualizados));
+        }
+      } catch (e) {
+        console.warn('Error sincronizando animales con rodeo actualizado:', e);
+      }
     } else {
       list.push(rodeo);
     }
@@ -122,39 +156,71 @@ export const ganaderiaService = {
   deleteRodeo(id: string): Rodeo[] {
     const list = this.getRodeos().filter(r => r.id !== id);
     localStorage.setItem(STORAGE_KEY_RODEOS, JSON.stringify(list));
+    // Desvincular rodeo de animales asociados
+    try {
+      const animales = this.getAnimales();
+      let changed = false;
+      const actualizados = animales.map(a => {
+        if (a.rodeo_id === id) {
+          changed = true;
+          return { ...a, rodeo_id: undefined, rodeo_nombre: undefined };
+        }
+        return a;
+      });
+      if (changed) {
+        localStorage.setItem(STORAGE_KEY_ANIMALES, JSON.stringify(actualizados));
+      }
+    } catch (e) {
+      console.warn('Error desvinculando rodeo de animales:', e);
+    }
     return list;
   },
 
+  restablecerRodeosBase(): Rodeo[] {
+    localStorage.setItem(STORAGE_KEY_RODEOS, JSON.stringify(DEFAULT_RODEOS));
+    return DEFAULT_RODEOS;
+  },
+
+  restablecerPotrerosBase(): PotreroGanadero[] {
+    localStorage.setItem(STORAGE_KEY_POTREROS, JSON.stringify(DEFAULT_POTREROS));
+    return this.getPotreros();
+  },
+
   getPotreros(): PotreroGanadero[] {
-    const data = localStorage.getItem(STORAGE_KEY_POTREROS);
-    // Purgar potreros de prueba iniciales de versiones antiguas
-    if (data && (data.includes('Potrero 1 - La Legua') || data.includes('Potrero 2 - El Bajo') || data.includes('Loma Norte') || data.includes('Las Acacias'))) {
-      localStorage.removeItem(STORAGE_KEY_POTREROS);
+    try {
+      let data = localStorage.getItem(STORAGE_KEY_POTREROS);
+      if (data === null) {
+        localStorage.setItem(STORAGE_KEY_POTREROS, JSON.stringify(DEFAULT_POTREROS));
+        data = JSON.stringify(DEFAULT_POTREROS);
+      }
+      const parsed = data ? JSON.parse(data) : [];
+      const potreros: PotreroGanadero[] = Array.isArray(parsed) ? parsed : [];
+
+      // Calcular carga EV, cabezas y EV/ha
+      const animales = this.getAnimales().filter(a => a.estado === 'Activo');
+      return potreros.map(pot => {
+        const animalesEnPotrero = animales.filter(a => a.potrero_id === pot.id);
+        const cabezas = animalesEnPotrero.length;
+        const cargaEV = animalesEnPotrero.reduce((acc, a) => acc + (a.factor_ev || 1.0), 0);
+        const cargaPorHa = pot.superficie_ha > 0 ? cargaEV / pot.superficie_ha : 0;
+
+        const objEv = Number(pot.receptividad_objetivo_ev_ha) || 1.0;
+        let estado: 'Optimo' | 'Alerta' | 'Sobrepastoreo' | 'Vacio' = 'Optimo';
+        if (cabezas === 0) estado = 'Vacio';
+        else if (cargaPorHa > objEv * 1.15) estado = 'Sobrepastoreo';
+        else if (cargaPorHa > objEv * 0.95) estado = 'Alerta';
+
+        return {
+          ...pot,
+          cabezas_actuales: cabezas,
+          carga_total_ev: Number(cargaEV.toFixed(2)),
+          carga_actual_ev_ha: Number(cargaPorHa.toFixed(2)),
+          estado_pastoreo: estado
+        };
+      });
+    } catch {
       return [];
     }
-    const potreros: PotreroGanadero[] = data ? JSON.parse(data) : [];
-
-    // Calcular carga EV, cabezas y EV/ha
-    const animales = this.getAnimales().filter(a => a.estado === 'Activo');
-    return potreros.map(pot => {
-      const animalesEnPotrero = animales.filter(a => a.potrero_id === pot.id);
-      const cabezas = animalesEnPotrero.length;
-      const cargaEV = animalesEnPotrero.reduce((acc, a) => acc + (a.factor_ev || 1.0), 0);
-      const cargaPorHa = pot.superficie_ha > 0 ? cargaEV / pot.superficie_ha : 0;
-
-      let estado: 'Optimo' | 'Alerta' | 'Sobrepastoreo' | 'Vacio' = 'Optimo';
-      if (cabezas === 0) estado = 'Vacio';
-      else if (cargaPorHa > pot.receptividad_objetivo_ev_ha * 1.15) estado = 'Sobrepastoreo';
-      else if (cargaPorHa > pot.receptividad_objetivo_ev_ha * 0.95) estado = 'Alerta';
-
-      return {
-        ...pot,
-        cabezas_actuales: cabezas,
-        carga_total_ev: Number(cargaEV.toFixed(2)),
-        carga_actual_ev_ha: Number(cargaPorHa.toFixed(2)),
-        estado_pastoreo: estado
-      };
-    });
   },
 
   savePotrero(potrero: PotreroGanadero): PotreroGanadero[] {
@@ -163,6 +229,36 @@ export const ganaderiaService = {
     const idx = list.findIndex(p => p.id === potrero.id);
     if (idx >= 0) {
       list[idx] = { ...list[idx], ...potrero };
+      // Si cambió el nombre del potrero, sincronizar en rodeos y animales vinculados
+      try {
+        const rodeos = this.getRodeos();
+        let changedRodeos = false;
+        const rodeosActualizados = rodeos.map(r => {
+          if (r.potrero_id === potrero.id && r.potrero_nombre !== potrero.nombre) {
+            changedRodeos = true;
+            return { ...r, potrero_nombre: potrero.nombre };
+          }
+          return r;
+        });
+        if (changedRodeos) {
+          localStorage.setItem(STORAGE_KEY_RODEOS, JSON.stringify(rodeosActualizados));
+        }
+
+        const animales = this.getAnimales();
+        let changedAnim = false;
+        const animActualizados = animales.map(a => {
+          if (a.potrero_id === potrero.id && a.potrero_nombre !== potrero.nombre) {
+            changedAnim = true;
+            return { ...a, potrero_nombre: potrero.nombre };
+          }
+          return a;
+        });
+        if (changedAnim) {
+          localStorage.setItem(STORAGE_KEY_ANIMALES, JSON.stringify(animActualizados));
+        }
+      } catch (e) {
+        console.warn('Error sincronizando nombre de potrero en rodeos/animales:', e);
+      }
     } else {
       list.push(potrero);
     }
@@ -175,6 +271,38 @@ export const ganaderiaService = {
     let list: PotreroGanadero[] = data ? JSON.parse(data) : [];
     list = list.filter(p => p.id !== id);
     localStorage.setItem(STORAGE_KEY_POTREROS, JSON.stringify(list));
+
+    // Desvincular de rodeos y animales
+    try {
+      const rodeos = this.getRodeos();
+      let changedRodeos = false;
+      const rodeosActualizados = rodeos.map(r => {
+        if (r.potrero_id === id) {
+          changedRodeos = true;
+          return { ...r, potrero_id: undefined, potrero_nombre: undefined };
+        }
+        return r;
+      });
+      if (changedRodeos) {
+        localStorage.setItem(STORAGE_KEY_RODEOS, JSON.stringify(rodeosActualizados));
+      }
+
+      const animales = this.getAnimales();
+      let changedAnim = false;
+      const animActualizados = animales.map(a => {
+        if (a.potrero_id === id) {
+          changedAnim = true;
+          return { ...a, potrero_id: undefined, potrero_nombre: undefined };
+        }
+        return a;
+      });
+      if (changedAnim) {
+        localStorage.setItem(STORAGE_KEY_ANIMALES, JSON.stringify(animActualizados));
+      }
+    } catch (e) {
+      console.warn('Error desvinculando potrero de rodeos/animales:', e);
+    }
+
     return this.getPotreros();
   },
 
@@ -226,12 +354,12 @@ export const ganaderiaService = {
     if (!data) {
       return [];
     }
-    // Purgar únicamente semillas de prueba legacy exactas si existieran
-    if (data.includes('"caravana_visual":"A-101"') || data.includes('"caravana_rfid":"982000412891001"')) {
-      this.limpiarDatosDePrueba();
+    try {
+      const parsed = JSON.parse(data);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
       return [];
     }
-    return JSON.parse(data);
   },
 
   saveAnimal(animal: Animal): Animal[] {
@@ -276,11 +404,6 @@ export const ganaderiaService = {
   // --- MOVIMIENTOS ÁGILES (FN-3.3) ---
   getMovimientos(): MovimientoHacienda[] {
     const data = localStorage.getItem(STORAGE_KEY_MOVIMIENTOS);
-    // Purgar movimientos de prueba antiguos si contienen potreros de prueba iniciales
-    if (data && (data.includes('La Legua') || data.includes('El Bajo') || data.includes('Loma Norte') || data.includes('Las Acacias'))) {
-      localStorage.removeItem(STORAGE_KEY_MOVIMIENTOS);
-      return [];
-    }
     return data ? JSON.parse(data) : [];
   },
 
@@ -367,11 +490,12 @@ export const ganaderiaService = {
   getPesadas(): PesadaAnimal[] {
     const data = localStorage.getItem(STORAGE_KEY_PESADAS);
     if (!data) return [];
-    if (data.includes('"caravana_visual":"A-101"')) {
-      localStorage.removeItem(STORAGE_KEY_PESADAS);
+    try {
+      const parsed = JSON.parse(data);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
       return [];
     }
-    return JSON.parse(data);
   },
 
   registrarPesada(item: {

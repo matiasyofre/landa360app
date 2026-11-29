@@ -302,11 +302,10 @@ export const InventarioRodeosView: React.FC<Props> = ({ onSelectAnimal, onRefres
                     </td>
                     <td className="py-3 px-4">
                       {a.tacto ? (
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                          a.tacto === 'PRENADA' ? 'bg-[#38845A]/15 text-[#38845A]' :
-                          a.tacto === 'CICLICA' ? 'bg-[#52849A]/15 text-[#52849A]' :
-                          'bg-[#C65B50]/15 text-[#C65B50]'
-                        }`}>
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${a.tacto === 'PRENADA' ? 'bg-[#38845A]/15 text-[#38845A]' :
+                            a.tacto === 'CICLICA' ? 'bg-[#52849A]/15 text-[#52849A]' :
+                              'bg-[#C65B50]/15 text-[#C65B50]'
+                          }`}>
                           {a.tacto}
                         </span>
                       ) : '-'}

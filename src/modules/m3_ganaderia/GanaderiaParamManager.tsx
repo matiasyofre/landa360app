@@ -6,7 +6,7 @@
 import React, { useState } from 'react';
 import { ganaderiaService } from '../../services/ganaderiaService';
 import { CategoriaGanadera, Rodeo, FarmacoVeterinario, PotreroGanadero } from '../../types/ganaderia';
-import { Settings, Plus, Edit2, Trash2, ShieldCheck, HeartPulse, Layers, Compass } from 'lucide-react';
+import { Settings, Plus, Edit2, Trash2, ShieldCheck, HeartPulse, Layers, Compass, Sparkles, MapPin } from 'lucide-react';
 
 interface Props {
   onDataChanged?: () => void;
@@ -85,13 +85,20 @@ export const GanaderiaParamManager: React.FC<Props> = ({ onDataChanged }) => {
   // Handlers Rodeos
   const handleSaveRodeo = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editRodeo.nombre) return;
+    const nombreTrim = (editRodeo.nombre || '').trim();
+    if (!nombreTrim) {
+      alert('Por favor ingrese el nombre del rodeo.');
+      return;
+    }
+    const pot = potreros.find(p => p.id === editRodeo.potrero_id);
     const item: Rodeo = {
       id: editRodeo.id || `rod-${Date.now()}`,
       tenant_id: 'default',
-      nombre: editRodeo.nombre,
+      nombre: nombreTrim,
       finalidad: editRodeo.finalidad || 'Cría',
       color_identificador: editRodeo.color_identificador || '#83A653',
+      potrero_id: editRodeo.potrero_id || undefined,
+      potrero_nombre: pot ? pot.nombre : undefined,
       observaciones: editRodeo.observaciones || '',
       activo: true
     };
@@ -112,12 +119,21 @@ export const GanaderiaParamManager: React.FC<Props> = ({ onDataChanged }) => {
   // Handlers Potreros
   const handleSavePotrero = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editPotrero.nombre || !editPotrero.superficie_ha) return;
+    const nombreTrim = (editPotrero.nombre || '').trim();
+    if (!nombreTrim) {
+      alert('Por favor ingrese el nombre o número del potrero.');
+      return;
+    }
+    const sup = Number(editPotrero.superficie_ha);
+    if (isNaN(sup) || sup <= 0) {
+      alert('Por favor ingrese una superficie válida mayor a 0 hectáreas.');
+      return;
+    }
     const item: PotreroGanadero = {
       id: editPotrero.id || `pot-${Date.now()}`,
       tenant_id: 'default',
-      nombre: editPotrero.nombre,
-      superficie_ha: Number(editPotrero.superficie_ha),
+      nombre: nombreTrim,
+      superficie_ha: sup,
       recurso_forrajero: editPotrero.recurso_forrajero || 'Campo Natural',
       receptividad_objetivo_ev_ha: Number(editPotrero.receptividad_objetivo_ev_ha) || 0.8,
       dias_descanso_actual: Number(editPotrero.dias_descanso_actual) || 0,
@@ -165,10 +181,31 @@ export const GanaderiaParamManager: React.FC<Props> = ({ onDataChanged }) => {
     }
   };
 
+  const handleCargarDemo = () => {
+    ganaderiaService.cargarDemostracionInteractiva();
+    setPotreros(ganaderiaService.getPotreros());
+    setRodeos(ganaderiaService.getRodeos());
+    onDataChanged?.();
+    alert('Demostración cargada exitosamente: 4 Potreros y 4 Rodeos con vinculaciones activas.');
+  };
+
+  const handleRestablecerRodeos = () => {
+    const list = ganaderiaService.restablecerRodeosBase();
+    setRodeos(list);
+    onDataChanged?.();
+  };
+
+  const handleRestablecerPotreros = () => {
+    const list = ganaderiaService.restablecerPotrerosBase();
+    setPotreros(list);
+    onDataChanged?.();
+  };
+
   const handleLimpiarDatosResiduales = () => {
     if (window.confirm('¿Desea purgar registros huérfanos o de prueba anteriores? (Se vaciarán movimientos antiguos, pesadas de prueba y animales residuales manteniendo sus catálogos).')) {
       ganaderiaService.limpiarDatosDePrueba();
       setPotreros(ganaderiaService.getPotreros());
+      setRodeos(ganaderiaService.getRodeos());
       onDataChanged?.();
       alert('Datos residuales purgados correctamente.');
     }
@@ -189,6 +226,7 @@ export const GanaderiaParamManager: React.FC<Props> = ({ onDataChanged }) => {
 
         <div className="flex flex-wrap items-center gap-2">
           <button
+            type="button"
             onClick={handleLimpiarDatosResiduales}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#C65B50]/30 text-[#C65B50] hover:bg-[#C65B50]/10 text-xs font-semibold transition-all"
             title="Purgar registros residuales de prueba"
@@ -197,10 +235,24 @@ export const GanaderiaParamManager: React.FC<Props> = ({ onDataChanged }) => {
             Limpiar Datos Residuales
           </button>
 
+          <button
+            type="button"
+            onClick={handleCargarDemo}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#83A653]/40 text-[#536747] hover:bg-[#83A653]/10 text-xs font-semibold transition-all"
+            title="Cargar Catálogos y Datos Sugeridos de Demostración"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-[#83A653]" />
+            Cargar Datos Sugeridos
+          </button>
+
           {/* Selector de Tabs */}
           <div className="flex bg-[#E9E5D9] p-1 rounded-xl text-xs font-semibold">
             <button
-              onClick={() => setTab('categorias')}
+              type="button"
+              onClick={() => {
+                setCategorias(ganaderiaService.getCategorias());
+                setTab('categorias');
+              }}
               className={`px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5 ${
                 tab === 'categorias' ? 'bg-[#24382C] text-white shadow-sm' : 'text-[#343B2D] hover:text-[#24382C]'
               }`}
@@ -209,7 +261,12 @@ export const GanaderiaParamManager: React.FC<Props> = ({ onDataChanged }) => {
               Categorías & EV ({categorias.length})
             </button>
             <button
-              onClick={() => setTab('rodeos')}
+              type="button"
+              onClick={() => {
+                setRodeos(ganaderiaService.getRodeos());
+                setPotreros(ganaderiaService.getPotreros());
+                setTab('rodeos');
+              }}
               className={`px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5 ${
                 tab === 'rodeos' ? 'bg-[#24382C] text-white shadow-sm' : 'text-[#343B2D] hover:text-[#24382C]'
               }`}
@@ -218,7 +275,11 @@ export const GanaderiaParamManager: React.FC<Props> = ({ onDataChanged }) => {
               Rodeos / Tropas ({rodeos.length})
             </button>
             <button
-              onClick={() => setTab('potreros')}
+              type="button"
+              onClick={() => {
+                setPotreros(ganaderiaService.getPotreros());
+                setTab('potreros');
+              }}
               className={`px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5 ${
                 tab === 'potreros' ? 'bg-[#24382C] text-white shadow-sm' : 'text-[#343B2D] hover:text-[#24382C]'
               }`}
@@ -227,7 +288,11 @@ export const GanaderiaParamManager: React.FC<Props> = ({ onDataChanged }) => {
               Potreros ({potreros.length})
             </button>
             <button
-              onClick={() => setTab('farmacos')}
+              type="button"
+              onClick={() => {
+                setFarmacos(ganaderiaService.getFarmacos());
+                setTab('farmacos');
+              }}
               className={`px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5 ${
                 tab === 'farmacos' ? 'bg-[#24382C] text-white shadow-sm' : 'text-[#343B2D] hover:text-[#24382C]'
               }`}
@@ -316,6 +381,7 @@ export const GanaderiaParamManager: React.FC<Props> = ({ onDataChanged }) => {
               Gestione los rodeos operativos o tropas de su campo (cría, invernada, cabaña, tambo).
             </span>
             <button
+              type="button"
               onClick={() => {
                 setEditRodeo({ nombre: '', finalidad: 'Cría', color_identificador: '#83A653', activo: true });
                 setModalRodeo(true);
@@ -331,9 +397,39 @@ export const GanaderiaParamManager: React.FC<Props> = ({ onDataChanged }) => {
             <div className="p-8 text-center border border-dashed border-[#DDDCD1] rounded-2xl bg-[#F7F7F2]/50">
               <ShieldCheck className="w-10 h-10 text-[#B6A77D] mx-auto mb-2 opacity-50" />
               <p className="font-bold text-sm text-[#24382C]">No hay rodeos registrados</p>
-              <p className="text-xs text-[#74796D] mt-1 max-w-sm mx-auto">
-                Cree los rodeos o tropas operativas de su establecimiento (cría, invernada, recría, etc.) con el botón superior.
+              <p className="text-xs text-[#74796D] mt-1 max-w-sm mx-auto mb-4">
+                Cree los rodeos o tropas operativas de su establecimiento (cría, invernada, recría, etc.) con el botón superior o restablezca la base sugerida.
               </p>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditRodeo({ nombre: '', finalidad: 'Cría', color_identificador: '#83A653', activo: true });
+                    setModalRodeo(true);
+                  }}
+                  className="flex items-center gap-1.5 bg-[#83A653] hover:bg-[#536747] text-white text-xs font-bold px-3.5 py-2 rounded-xl transition-colors shadow-sm"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Nuevo Rodeo
+                </button>
+                <button
+                  type="button"
+                  onClick={handleRestablecerRodeos}
+                  className="flex items-center gap-1.5 bg-white border border-[#DDDCD1] hover:bg-[#F7F7F2] text-[#24382C] text-xs font-semibold px-3.5 py-2 rounded-xl transition-colors"
+                  title="Cargar catálogo estándar de 3 rodeos (Cría, Invernada, Recría)"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#83A653]" />
+                  Cargar Rodeos Base
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCargarDemo}
+                  className="flex items-center gap-1.5 bg-[#83A653]/10 border border-[#83A653]/30 hover:bg-[#83A653]/20 text-[#536747] text-xs font-semibold px-3.5 py-2 rounded-xl transition-colors"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-[#83A653]" />
+                  Cargar Demostración Completa
+                </button>
+              </div>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -350,6 +446,12 @@ export const GanaderiaParamManager: React.FC<Props> = ({ onDataChanged }) => {
                       </span>
                     </div>
                     <h4 className="font-bold text-sm text-[#24382C]">{rod.nombre}</h4>
+                    {rod.potrero_nombre && (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#536747] mt-1 bg-[#83A653]/15 px-2 py-0.5 rounded-md">
+                        <MapPin className="w-3 h-3 text-[#83A653]" />
+                        {rod.potrero_nombre}
+                      </span>
+                    )}
                     {rod.observaciones && <p className="text-xs text-[#74796D] mt-1">{rod.observaciones}</p>}
                   </div>
                   <div className="flex justify-end gap-1 pt-2 border-t border-[#DDDCD1]/60 mt-3">
@@ -410,7 +512,38 @@ export const GanaderiaParamManager: React.FC<Props> = ({ onDataChanged }) => {
                 {potreros.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="py-8 text-center text-[#74796D]">
-                      No hay potreros registrados. Haga clic en "Nuevo Potrero" para agregar uno.
+                      <p className="font-semibold text-sm text-[#24382C] mb-1">No hay potreros registrados</p>
+                      <p className="text-xs mb-3">Haga clic en "Nuevo Potrero" para agregar uno o restablezca la base sugerida.</p>
+                      <div className="flex flex-wrap justify-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditPotrero({ nombre: '', superficie_ha: 100, recurso_forrajero: 'Pastura Cultivada', receptividad_objetivo_ev_ha: 1.0, dias_descanso_actual: 0 });
+                            setModalPotrero(true);
+                          }}
+                          className="inline-flex items-center gap-1 bg-[#83A653] hover:bg-[#536747] text-white text-xs font-bold px-3 py-1.5 rounded-lg shadow-sm"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          Nuevo Potrero
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleRestablecerPotreros}
+                          className="inline-flex items-center gap-1 bg-white border border-[#DDDCD1] hover:bg-[#F7F7F2] text-[#24382C] text-xs font-semibold px-3 py-1.5 rounded-lg"
+                          title="Cargar catálogo estándar de 3 potreros base"
+                        >
+                          <Compass className="w-3.5 h-3.5 text-[#83A653]" />
+                          Cargar Potreros Base
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleCargarDemo}
+                          className="inline-flex items-center gap-1 bg-[#83A653]/10 border border-[#83A653]/30 hover:bg-[#83A653]/20 text-[#536747] text-xs font-semibold px-3 py-1.5 rounded-lg"
+                        >
+                          <Sparkles className="w-3.5 h-3.5 text-[#83A653]" />
+                          Cargar Demostración Completa
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ) : (
@@ -529,7 +662,7 @@ export const GanaderiaParamManager: React.FC<Props> = ({ onDataChanged }) => {
 
       {/* MODAL CATEGORÍA */}
       {modalCat && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center z-[100] p-4">
           <form onSubmit={handleSaveCat} className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-[#DDDCD1]">
             <h3 className="text-base font-bold text-[#24382C] mb-4">
               {editCat.id ? 'Editar Categoría' : 'Nueva Categoría Ganadera'}
@@ -604,7 +737,7 @@ export const GanaderiaParamManager: React.FC<Props> = ({ onDataChanged }) => {
 
       {/* MODAL RODEO */}
       {modalRodeo && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center z-[100] p-4">
           <form onSubmit={handleSaveRodeo} className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-[#DDDCD1]">
             <h3 className="text-base font-bold text-[#24382C] mb-4">
               {editRodeo.id ? 'Editar Rodeo' : 'Nuevo Rodeo / Tropa'}
@@ -616,16 +749,17 @@ export const GanaderiaParamManager: React.FC<Props> = ({ onDataChanged }) => {
                   type="text"
                   required
                   placeholder="Ej. Invernada Novillos Exportación"
-                  value={editRodeo.nombre}
+                  value={editRodeo.nombre || ''}
                   onChange={e => setEditRodeo({ ...editRodeo, nombre: e.target.value })}
                   className="w-full px-3 py-2 border border-[#DDDCD1] rounded-lg focus:outline-none focus:border-[#83A653]"
+                  autoFocus
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold text-[#343B2D] mb-1">Finalidad</label>
                   <select
-                    value={editRodeo.finalidad}
+                    value={editRodeo.finalidad || 'Cría'}
                     onChange={e => setEditRodeo({ ...editRodeo, finalidad: e.target.value as any })}
                     className="w-full px-3 py-2 border border-[#DDDCD1] rounded-lg focus:outline-none focus:border-[#83A653]"
                   >
@@ -646,9 +780,22 @@ export const GanaderiaParamManager: React.FC<Props> = ({ onDataChanged }) => {
                       onChange={e => setEditRodeo({ ...editRodeo, color_identificador: e.target.value })}
                       className="w-10 h-8 rounded border border-[#DDDCD1] cursor-pointer"
                     />
-                    <span className="font-mono text-xs text-[#74796D]">{editRodeo.color_identificador}</span>
+                    <span className="font-mono text-xs text-[#74796D]">{editRodeo.color_identificador || '#83A653'}</span>
                   </div>
                 </div>
+              </div>
+              <div>
+                <label className="block font-semibold text-[#343B2D] mb-1">Potrero Asignado (Opcional)</label>
+                <select
+                  value={editRodeo.potrero_id || ''}
+                  onChange={e => setEditRodeo({ ...editRodeo, potrero_id: e.target.value || undefined })}
+                  className="w-full px-3 py-2 border border-[#DDDCD1] rounded-lg focus:outline-none focus:border-[#83A653]"
+                >
+                  <option value="">Sin potrero asignado (En corral / Sin asignar)</option>
+                  {potreros.map(p => (
+                    <option key={p.id} value={p.id}>{p.nombre} ({p.superficie_ha} ha - {p.recurso_forrajero})</option>
+                  ))}
+                </select>
               </div>
               <div>
                 <label className="block font-semibold text-[#343B2D] mb-1">Observaciones</label>
@@ -656,6 +803,7 @@ export const GanaderiaParamManager: React.FC<Props> = ({ onDataChanged }) => {
                   rows={2}
                   value={editRodeo.observaciones || ''}
                   onChange={e => setEditRodeo({ ...editRodeo, observaciones: e.target.value })}
+                  placeholder="Observaciones operativas, alimentación, lote de origen..."
                   className="w-full px-3 py-2 border border-[#DDDCD1] rounded-lg focus:outline-none focus:border-[#83A653]"
                 />
               </div>
@@ -672,7 +820,7 @@ export const GanaderiaParamManager: React.FC<Props> = ({ onDataChanged }) => {
                 type="submit"
                 className="px-4 py-2 bg-[#83A653] hover:bg-[#536747] text-white rounded-lg text-xs font-bold transition-colors"
               >
-                Guardar Rodeo
+                {editRodeo.id ? 'Guardar Cambios' : 'Crear Rodeo'}
               </button>
             </div>
           </form>
@@ -681,7 +829,7 @@ export const GanaderiaParamManager: React.FC<Props> = ({ onDataChanged }) => {
 
       {/* MODAL POTRERO */}
       {modalPotrero && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center z-[100] p-4">
           <form onSubmit={handleSavePotrero} className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-[#DDDCD1]">
             <h3 className="text-base font-bold text-[#24382C] mb-4">
               {editPotrero.id ? 'Editar Potrero Ganadero' : 'Nuevo Potrero Ganadero'}
@@ -693,7 +841,7 @@ export const GanaderiaParamManager: React.FC<Props> = ({ onDataChanged }) => {
                   type="text"
                   required
                   placeholder="Ej. Potrero 1 - El Trébol"
-                  value={editPotrero.nombre}
+                  value={editPotrero.nombre || ''}
                   onChange={e => setEditPotrero({ ...editPotrero, nombre: e.target.value })}
                   className="w-full px-3 py-2 border border-[#DDDCD1] rounded-lg focus:outline-none focus:border-[#83A653]"
                 />
@@ -705,8 +853,8 @@ export const GanaderiaParamManager: React.FC<Props> = ({ onDataChanged }) => {
                     type="number"
                     step="0.5"
                     required
-                    value={editPotrero.superficie_ha}
-                    onChange={e => setEditPotrero({ ...editPotrero, superficie_ha: parseFloat(e.target.value) })}
+                    value={editPotrero.superficie_ha ?? ''}
+                    onChange={e => setEditPotrero({ ...editPotrero, superficie_ha: e.target.value === '' ? undefined : parseFloat(e.target.value) })}
                     className="w-full px-3 py-2 border border-[#DDDCD1] rounded-lg font-mono focus:outline-none focus:border-[#83A653]"
                   />
                 </div>
@@ -715,8 +863,8 @@ export const GanaderiaParamManager: React.FC<Props> = ({ onDataChanged }) => {
                   <input
                     type="number"
                     step="0.05"
-                    value={editPotrero.receptividad_objetivo_ev_ha}
-                    onChange={e => setEditPotrero({ ...editPotrero, receptividad_objetivo_ev_ha: parseFloat(e.target.value) })}
+                    value={editPotrero.receptividad_objetivo_ev_ha ?? ''}
+                    onChange={e => setEditPotrero({ ...editPotrero, receptividad_objetivo_ev_ha: e.target.value === '' ? undefined : parseFloat(e.target.value) })}
                     className="w-full px-3 py-2 border border-[#DDDCD1] rounded-lg font-mono focus:outline-none focus:border-[#83A653]"
                   />
                 </div>
@@ -726,7 +874,7 @@ export const GanaderiaParamManager: React.FC<Props> = ({ onDataChanged }) => {
                 <input
                   type="text"
                   placeholder="Ej. Alfalfa / Festuca o Campo Natural"
-                  value={editPotrero.recurso_forrajero}
+                  value={editPotrero.recurso_forrajero || ''}
                   onChange={e => setEditPotrero({ ...editPotrero, recurso_forrajero: e.target.value })}
                   className="w-full px-3 py-2 border border-[#DDDCD1] rounded-lg focus:outline-none focus:border-[#83A653]"
                 />
@@ -736,8 +884,8 @@ export const GanaderiaParamManager: React.FC<Props> = ({ onDataChanged }) => {
                 <input
                   type="number"
                   min="0"
-                  value={editPotrero.dias_descanso_actual || 0}
-                  onChange={e => setEditPotrero({ ...editPotrero, dias_descanso_actual: parseInt(e.target.value) || 0 })}
+                  value={editPotrero.dias_descanso_actual ?? 0}
+                  onChange={e => setEditPotrero({ ...editPotrero, dias_descanso_actual: e.target.value === '' ? 0 : parseInt(e.target.value) || 0 })}
                   className="w-full px-3 py-2 border border-[#DDDCD1] rounded-lg font-mono focus:outline-none focus:border-[#83A653]"
                 />
               </div>
@@ -754,7 +902,7 @@ export const GanaderiaParamManager: React.FC<Props> = ({ onDataChanged }) => {
                 type="submit"
                 className="px-4 py-2 bg-[#83A653] hover:bg-[#536747] text-white rounded-lg text-xs font-bold transition-colors"
               >
-                Guardar Potrero
+                {editPotrero.id ? 'Guardar Cambios' : 'Crear Potrero'}
               </button>
             </div>
           </form>
@@ -763,7 +911,7 @@ export const GanaderiaParamManager: React.FC<Props> = ({ onDataChanged }) => {
 
       {/* MODAL FÁRMACO */}
       {modalFarmaco && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center z-[100] p-4">
           <form onSubmit={handleSaveFarmaco} className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-[#DDDCD1]">
             <h3 className="text-base font-bold text-[#24382C] mb-4">
               {editFarmaco.id ? 'Editar Fármaco' : 'Nuevo Fármaco Veterinario'}

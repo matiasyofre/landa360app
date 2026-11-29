@@ -44,7 +44,7 @@ export const ModuloGanaderoHub: React.FC<Props> = ({ canViewFinancials = true })
   };
 
   return (
-    <div className="space-y-6" key={refreshKey}>
+    <div className="space-y-6">
       {/* HEADER PRINCIPAL M3 */}
       <div className="bg-[#FFFFFF] p-6 rounded-3xl border border-[#DDDCD1] shadow-sm">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 border-b border-[#DDDCD1]">
@@ -181,11 +181,11 @@ export const ModuloGanaderoHub: React.FC<Props> = ({ canViewFinancials = true })
         )}
 
         {activeTab === 'inventario' && (
-          <InventarioRodeosView onSelectAnimal={irAFicha} onRefresh={triggerRefresh} />
+          <InventarioRodeosView key={refreshKey} onSelectAnimal={irAFicha} onRefresh={triggerRefresh} />
         )}
 
         {activeTab === 'potreros' && (
-          <PotrerosCargaView onDataChanged={triggerRefresh} />
+          <PotrerosCargaView key={refreshKey} onDataChanged={triggerRefresh} />
         )}
 
         {activeTab === 'rfid' && (

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '../../config/supabase';
 import { useAuth } from '../../context/AuthContext';
+import { isValidUUID } from '../../services/tenantRbacService';
 import { 
   FileText, 
   Search, 
@@ -35,6 +36,22 @@ export function AuditLogViewer() {
   const cargarLogs = async () => {
     if (!tenant) return;
     setIsLoading(true);
+
+    if (!isValidUUID(tenant.id)) {
+      setLogs([
+        {
+          id: 1,
+          tenant_id: tenant.id,
+          tabla_afectada: 'tenants',
+          registro_id: tenant.id,
+          accion: 'INICIO_SESION',
+          valores_nuevos: { establecimiento: tenant.nombreFantasia, modo: 'Local / Offline Protegido' },
+          created_at: new Date().toISOString()
+        }
+      ]);
+      setIsLoading(false);
+      return;
+    }
 
     try {
       const { data, error } = await supabase

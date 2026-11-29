@@ -1,6 +1,11 @@
 import { supabase } from '../config/supabase';
 import { Rol } from '../types/rbac';
 
+export const isValidUUID = (id?: string | null): boolean => {
+  if (!id || typeof id !== 'string') return false;
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
+};
+
 export interface TenantInput {
   cuit: string;
   razonSocial: string;
@@ -67,6 +72,7 @@ export const tenantService = {
    * Obtiene los datos del establecimiento actual
    */
   async obtenerTenant(tenantId: string): Promise<TenantRecord | null> {
+    if (!isValidUUID(tenantId)) return null;
     try {
       const { data, error } = await supabase
         .from('tenants')
@@ -95,13 +101,19 @@ export const rbacService = {
    * Obtiene los roles del tenant con sus funciones asignadas
    */
   async obtenerRoles(tenantId: string): Promise<Rol[]> {
+    if (!isValidUUID(tenantId)) return [];
     try {
       const { data: rolesData, error: rolesError } = await supabase
         .from('roles')
         .select('id, tenant_id, nombre, descripcion, es_sistema')
         .eq('tenant_id', tenantId);
 
-      if (rolesError || !rolesData) return [];
+      if (rolesError || !rolesData) {
+        if (rolesError) {
+          console.warn('Roles en Supabase no disponibles, usando roles locales:', rolesError.message);
+        }
+        return [];
+      }
 
       const { data: rfData } = await supabase
         .from('rol_funciones')
@@ -123,7 +135,7 @@ export const rbacService = {
         funcionesIds: funcionesMap[r.id] || []
       }));
     } catch (err) {
-      console.error('Error al obtener roles:', err);
+      console.warn('Error al obtener roles de Supabase:', err);
       return [];
     }
   },
@@ -132,6 +144,7 @@ export const rbacService = {
    * FN-1.2: Crea un nuevo rol personalizado para el tenant
    */
   async crearRol(tenantId: string, nombre: string, descripcion: string, funcionesIds: string[]): Promise<Rol | null> {
+    if (!isValidUUID(tenantId)) return null;
     try {
       const { data: rol, error: rolError } = await supabase
         .from('roles')
@@ -183,6 +196,7 @@ export const rbacService = {
    * FN-1.2: Actualiza las funciones asignadas a un rol
    */
   async actualizarFuncionesDeRol(tenantId: string, rolId: string, nuevasFuncionesIds: string[]): Promise<boolean> {
+    if (!isValidUUID(tenantId)) return true;
     try {
       // 1. Eliminar asignaciones previas
       await supabase

@@ -94,21 +94,27 @@ export const PotrerosCargaView: React.FC<Props> = ({ onDataChanged }) => {
 
   const handleGuardarPotrero = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!nuevoPotrero.nombre || !nuevoPotrero.superficie_ha) return;
+    const nombreTrim = (nuevoPotrero.nombre || '').trim();
+    if (!nombreTrim) return;
+    const sup = Number(nuevoPotrero.superficie_ha);
+    if (isNaN(sup) || sup <= 0) {
+      alert('Por favor ingrese una superficie válida mayor a 0 hectáreas.');
+      return;
+    }
 
     const item: PotreroGanadero = {
       id: nuevoPotrero.id || `pot-${Date.now()}`,
       tenant_id: 'default',
-      nombre: nuevoPotrero.nombre,
-      superficie_ha: Number(nuevoPotrero.superficie_ha),
+      nombre: nombreTrim,
+      superficie_ha: sup,
       recurso_forrajero: nuevoPotrero.recurso_forrajero || 'Campo Natural',
       receptividad_objetivo_ev_ha: Number(nuevoPotrero.receptividad_objetivo_ev_ha) || 0.8,
       dias_descanso_actual: Number(nuevoPotrero.dias_descanso_actual) || 0,
       activo: true
     };
 
-    ganaderiaService.savePotrero(item);
-    setPotreros(ganaderiaService.getPotreros());
+    const updated = ganaderiaService.savePotrero(item);
+    setPotreros(updated);
     setModalPotrero(false);
     onDataChanged?.();
   };
@@ -399,7 +405,7 @@ export const PotrerosCargaView: React.FC<Props> = ({ onDataChanged }) => {
 
       {/* MODAL MOVIMIENTO ÁGIL EN 2 TOQUES (FN-3.3) */}
       {modalMov && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center z-[100] p-4">
           <form onSubmit={handleEjecutarMovimiento} className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-[#DDDCD1]">
             <div className="flex items-center gap-2 mb-4">
               <div className="w-8 h-8 rounded-lg bg-[#83A653]/15 flex items-center justify-center text-[#83A653]">
@@ -414,41 +420,55 @@ export const PotrerosCargaView: React.FC<Props> = ({ onDataChanged }) => {
             <div className="space-y-3 text-xs">
               <div>
                 <label className="block font-semibold text-[#343B2D] mb-1">Rodeo a Mover</label>
-                <select
-                  value={movForm.rodeo_id}
-                  onChange={e => setMovForm({ ...movForm, rodeo_id: e.target.value })}
-                  className="w-full px-3 py-2 border border-[#DDDCD1] rounded-lg font-bold text-[#24382C] focus:outline-none focus:border-[#83A653]"
-                >
-                  {rodeos.map(r => (
-                    <option key={r.id} value={r.id}>{r.nombre} ({r.finalidad})</option>
-                  ))}
-                </select>
+                {rodeos.length === 0 ? (
+                  <p className="text-xs text-[#C65B50] bg-[#C65B50]/10 p-2 rounded-lg">
+                    No hay rodeos registrados. Cree un rodeo en Maestros Paramétricos antes de mover hacienda.
+                  </p>
+                ) : (
+                  <select
+                    value={movForm.rodeo_id}
+                    onChange={e => setMovForm({ ...movForm, rodeo_id: e.target.value })}
+                    className="w-full px-3 py-2 border border-[#DDDCD1] rounded-lg font-bold text-[#24382C] focus:outline-none focus:border-[#83A653]"
+                  >
+                    {rodeos.map(r => (
+                      <option key={r.id} value={r.id}>{r.nombre} ({r.finalidad})</option>
+                    ))}
+                  </select>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold text-[#343B2D] mb-1">Potrero Origen</label>
-                  <select
-                    value={movForm.potrero_origen_id}
-                    onChange={e => setMovForm({ ...movForm, potrero_origen_id: e.target.value })}
-                    className="w-full px-3 py-2 border border-[#DDDCD1] rounded-lg focus:outline-none focus:border-[#83A653]"
-                  >
-                    {potreros.map(p => (
-                      <option key={p.id} value={p.id}>{p.nombre}</option>
-                    ))}
-                  </select>
+                  {potreros.length === 0 ? (
+                    <p className="text-xs text-[#74796D] italic">Sin potreros</p>
+                  ) : (
+                    <select
+                      value={movForm.potrero_origen_id}
+                      onChange={e => setMovForm({ ...movForm, potrero_origen_id: e.target.value })}
+                      className="w-full px-3 py-2 border border-[#DDDCD1] rounded-lg focus:outline-none focus:border-[#83A653]"
+                    >
+                      {potreros.map(p => (
+                        <option key={p.id} value={p.id}>{p.nombre}</option>
+                      ))}
+                    </select>
+                  )}
                 </div>
                 <div>
                   <label className="block font-semibold text-[#343B2D] mb-1">Potrero Destino</label>
-                  <select
-                    value={movForm.potrero_destino_id}
-                    onChange={e => setMovForm({ ...movForm, potrero_destino_id: e.target.value })}
-                    className="w-full px-3 py-2 border border-[#83A653] bg-[#83A653]/5 font-bold rounded-lg focus:outline-none"
-                  >
-                    {potreros.map(p => (
-                      <option key={p.id} value={p.id}>{p.nombre} ({p.superficie_ha} ha)</option>
-                    ))}
-                  </select>
+                  {potreros.length === 0 ? (
+                    <p className="text-xs text-[#74796D] italic">Sin potreros</p>
+                  ) : (
+                    <select
+                      value={movForm.potrero_destino_id}
+                      onChange={e => setMovForm({ ...movForm, potrero_destino_id: e.target.value })}
+                      className="w-full px-3 py-2 border border-[#83A653] bg-[#83A653]/5 font-bold rounded-lg focus:outline-none"
+                    >
+                      {potreros.map(p => (
+                        <option key={p.id} value={p.id}>{p.nombre} ({p.superficie_ha} ha)</option>
+                      ))}
+                    </select>
+                  )}
                 </div>
               </div>
 
@@ -499,7 +519,7 @@ export const PotrerosCargaView: React.FC<Props> = ({ onDataChanged }) => {
 
       {/* MODAL CREAR / EDITAR POTRERO */}
       {modalPotrero && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center z-[100] p-4">
           <form onSubmit={handleGuardarPotrero} className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-[#DDDCD1]">
             <h3 className="text-base font-bold text-[#24382C] mb-4">
               {nuevoPotrero.id ? 'Modificar Potrero Ganadero' : 'Nuevo Potrero Ganadero'}
@@ -511,7 +531,7 @@ export const PotrerosCargaView: React.FC<Props> = ({ onDataChanged }) => {
                   type="text"
                   required
                   placeholder="Ej. Potrero 5 - El Molino"
-                  value={nuevoPotrero.nombre}
+                  value={nuevoPotrero.nombre || ''}
                   onChange={e => setNuevoPotrero({ ...nuevoPotrero, nombre: e.target.value })}
                   className="w-full px-3 py-2 border border-[#DDDCD1] rounded-lg focus:outline-none focus:border-[#83A653]"
                 />
@@ -523,8 +543,8 @@ export const PotrerosCargaView: React.FC<Props> = ({ onDataChanged }) => {
                     type="number"
                     step="0.5"
                     required
-                    value={nuevoPotrero.superficie_ha}
-                    onChange={e => setNuevoPotrero({ ...nuevoPotrero, superficie_ha: parseFloat(e.target.value) })}
+                    value={nuevoPotrero.superficie_ha ?? ''}
+                    onChange={e => setNuevoPotrero({ ...nuevoPotrero, superficie_ha: e.target.value === '' ? undefined : parseFloat(e.target.value) })}
                     className="w-full px-3 py-2 border border-[#DDDCD1] rounded-lg font-mono focus:outline-none focus:border-[#83A653]"
                   />
                 </div>
@@ -533,8 +553,8 @@ export const PotrerosCargaView: React.FC<Props> = ({ onDataChanged }) => {
                   <input
                     type="number"
                     step="0.05"
-                    value={nuevoPotrero.receptividad_objetivo_ev_ha}
-                    onChange={e => setNuevoPotrero({ ...nuevoPotrero, receptividad_objetivo_ev_ha: parseFloat(e.target.value) })}
+                    value={nuevoPotrero.receptividad_objetivo_ev_ha ?? ''}
+                    onChange={e => setNuevoPotrero({ ...nuevoPotrero, receptividad_objetivo_ev_ha: e.target.value === '' ? undefined : parseFloat(e.target.value) })}
                     className="w-full px-3 py-2 border border-[#DDDCD1] rounded-lg font-mono focus:outline-none focus:border-[#83A653]"
                   />
                 </div>
@@ -544,7 +564,7 @@ export const PotrerosCargaView: React.FC<Props> = ({ onDataChanged }) => {
                 <input
                   type="text"
                   placeholder="Ej. Pastura Alfalfa / Festuca o Campo Natural"
-                  value={nuevoPotrero.recurso_forrajero}
+                  value={nuevoPotrero.recurso_forrajero || ''}
                   onChange={e => setNuevoPotrero({ ...nuevoPotrero, recurso_forrajero: e.target.value })}
                   className="w-full px-3 py-2 border border-[#DDDCD1] rounded-lg focus:outline-none focus:border-[#83A653]"
                 />
@@ -554,8 +574,8 @@ export const PotrerosCargaView: React.FC<Props> = ({ onDataChanged }) => {
                 <input
                   type="number"
                   min="0"
-                  value={nuevoPotrero.dias_descanso_actual || 0}
-                  onChange={e => setNuevoPotrero({ ...nuevoPotrero, dias_descanso_actual: parseInt(e.target.value) || 0 })}
+                  value={nuevoPotrero.dias_descanso_actual ?? 0}
+                  onChange={e => setNuevoPotrero({ ...nuevoPotrero, dias_descanso_actual: e.target.value === '' ? 0 : parseInt(e.target.value) || 0 })}
                   className="w-full px-3 py-2 border border-[#DDDCD1] rounded-lg font-mono focus:outline-none focus:border-[#83A653]"
                 />
               </div>

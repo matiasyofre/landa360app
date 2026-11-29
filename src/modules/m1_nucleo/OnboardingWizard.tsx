@@ -54,8 +54,11 @@ export function OnboardingWizard({ onComplete }: OnboardingProps) {
     const { data, error } = await tenantService.crearTenant(input);
 
     if (error || !data) {
+      const fallbackId = (typeof crypto !== 'undefined' && crypto.randomUUID)
+        ? crypto.randomUUID()
+        : '00000000-0000-4000-8000-000000000001';
       const fallbackTenant = {
-        id: `tenant_${Date.now()}`,
+        id: fallbackId,
         cuit: input.cuit,
         razonSocial: input.razonSocial,
         nombreFantasia: input.nombreFantasia,
