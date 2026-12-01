@@ -47,6 +47,7 @@ export const ComprobantesGastosView: React.FC<Props> = ({ onGoToOcr, onDataChang
   const [showModal, setShowModal] = useState(false);
   const [filtroCentro, setFiltroCentro] = useState<string>('TODOS');
   const [msgOk, setMsgOk] = useState<string | null>(null);
+  const [errorForm, setErrorForm] = useState<string | null>(null);
 
   const [form, setForm] = useState({
     tipoComprobante: 'Factura A' as TipoComprobanteFiscal,
@@ -100,7 +101,19 @@ export const ComprobantesGastosView: React.FC<Props> = ({ onGoToOcr, onDataChang
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setErrorForm(null);
     if (!form.proveedorRazonSocial.trim() || !form.numeroComprobante.trim()) return;
+
+    // BUG-18: Bloquear registro si el CUIT ingresado no cumple Módulo 11 o si el total es 0
+    if (form.proveedorCuit.replace(/\D/g, '').length > 0 && !cuitValido) {
+      setErrorForm('El CUIT ingresado no supera la validación oficial Módulo 11. Verificá el dígito verificador.');
+      return;
+    }
+
+    if (totalCalculado <= 0) {
+      setErrorForm('El importe total del comprobante debe ser mayor a 0.');
+      return;
+    }
 
     let centroCostoNombre = 'Estructura General';
     if (form.centroCostoTipo === 'lote_agricola') {
@@ -301,6 +314,12 @@ export const ComprobantesGastosView: React.FC<Props> = ({ onGoToOcr, onDataChang
               </button>
             </div>
             <form onSubmit={handleSubmit} className="space-y-3 text-xs">
+              {errorForm && (
+                <div className="p-2.5 rounded-xl bg-[#C65B50]/10 border border-[#C65B50]/30 text-[#C65B50] font-semibold flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{errorForm}</span>
+                </div>
+              )}
               <div className="grid grid-cols-3 gap-3">
                 <div>
                   <label className="block font-bold text-[#24382C] mb-1">Tipo Comprobante</label>

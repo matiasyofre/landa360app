@@ -257,6 +257,22 @@ export const OcrFacturasView: React.FC<Props> = ({ onSaved }) => {
   const handleConfirmarComprobante = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.proveedorRazonSocial.trim() || !form.numeroComprobante.trim()) return;
+
+    // BUG-18: Validación fiscal obligatoria antes de asentar comprobante
+    if (form.proveedorCuit.replace(/\D/g, '').length > 0 && !cuitOk) {
+      setAdvertencias([
+        'El CUIT del proveedor no supera la validación oficial Módulo 11. Corregilo antes de confirmar el comprobante.',
+      ]);
+      return;
+    }
+
+    if (!cierreMatematicoOk) {
+      const continuar = window.confirm(
+        `Atención: la suma fiscal (${sumaFiscal.toLocaleString('es-AR')}) difiere del TOTAL FACTURA (${form.totalOriginal.toLocaleString('es-AR')}). ¿Deseás confirmar igualmente el comprobante?`
+      );
+      if (!continuar) return;
+    }
+
     setGuardando(true);
 
     let storagePath: string | undefined;
@@ -706,7 +722,7 @@ export const OcrFacturasView: React.FC<Props> = ({ onSaved }) => {
           </div>
 
           {/* Imputación de Destino */}
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label className="block font-bold text-[#24382C] mb-1">Centro de Costo</label>
               <select
@@ -717,8 +733,53 @@ export const OcrFacturasView: React.FC<Props> = ({ onSaved }) => {
                 <option value="galpon_insumos">Galpón de Insumos (M4)</option>
                 <option value="lote_agricola">Lote Agrícola (M2)</option>
                 <option value="rodeo_ganadero">Rodeo Ganadero (M3)</option>
+                <option value="maquinaria">Maquinaria</option>
                 <option value="estructura">Estructura Indirecta</option>
               </select>
+            </div>
+            <div>
+              <label className="block font-bold text-[#24382C] mb-1">
+                {form.centroCostoTipo === 'lote_agricola'
+                  ? 'Lote Específico (M2)'
+                  : form.centroCostoTipo === 'rodeo_ganadero'
+                    ? 'Rodeo Específico (M3)'
+                    : 'Destino / Imputación'}
+              </label>
+              {form.centroCostoTipo === 'lote_agricola' ? (
+                <select
+                  value={form.centroCostoId}
+                  onChange={(e) => setForm({ ...form, centroCostoId: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-[#DDDCD1] bg-[#F7F7F2]"
+                >
+                  <option value="">Agrícola General</option>
+                  {lotes.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.nombre} ({l.superficieHa} ha)
+                    </option>
+                  ))}
+                </select>
+              ) : form.centroCostoTipo === 'rodeo_ganadero' ? (
+                <select
+                  value={form.centroCostoId}
+                  onChange={(e) => setForm({ ...form, centroCostoId: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-[#DDDCD1] bg-[#F7F7F2]"
+                >
+                  <option value="">Seleccionar rodeo...</option>
+                  {rodeos.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.nombre}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <div className="px-3 py-2 rounded-xl border border-[#DDDCD1] bg-[#F7F7F2]/60 text-[#74796D] truncate">
+                  {form.centroCostoTipo === 'galpon_insumos'
+                    ? 'Stock de Galpón (M4)'
+                    : form.centroCostoTipo === 'maquinaria'
+                      ? 'Parque de Maquinaria'
+                      : 'Estructura General'}
+                </div>
+              )}
             </div>
             <div>
               <label className="block font-bold text-[#24382C] mb-1">Rubro Contable</label>

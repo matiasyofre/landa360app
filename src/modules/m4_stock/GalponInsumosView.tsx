@@ -395,14 +395,16 @@ export const GalponInsumosView: React.FC<Props> = ({ canViewFinancials, onDataCh
                     )}
                     <td className="px-4 py-3 text-right">
                       <div className="inline-flex items-center gap-1.5">
-                        <button
-                          onClick={() => abrirCompraPPP(ins)}
-                          className="px-2.5 py-1.5 rounded-lg bg-[#83A653] hover:bg-[#38845A] text-white text-[11px] font-bold inline-flex items-center gap-1"
-                          title="Ingresar Compra / Remito (Recalcula PPP)"
-                        >
-                          <ShoppingCart className="w-3 h-3" />
-                          + Compra
-                        </button>
+                        {canViewFinancials && (
+                          <button
+                            onClick={() => abrirCompraPPP(ins)}
+                            className="px-2.5 py-1.5 rounded-lg bg-[#83A653] hover:bg-[#38845A] text-white text-[11px] font-bold inline-flex items-center gap-1"
+                            title="Ingresar Compra / Remito (Recalcula PPP)"
+                          >
+                            <ShoppingCart className="w-3 h-3" />
+                            + Compra
+                          </button>
+                        )}
                         <button
                           onClick={() => setHistorialInsumo(ins)}
                           className="p-1.5 rounded-lg bg-[#F7F7F2] hover:bg-[#E9E5D9] border border-[#DDDCD1] text-[#24382C]"
@@ -588,7 +590,7 @@ export const GalponInsumosView: React.FC<Props> = ({ canViewFinancials, onDataCh
       )}
 
       {/* MODAL INGRESO DE COMPRA CON RECÁLCULO AUTOMÁTICO PPP (FN-4.5) */}
-      {compraInsumo && pppPreview && (
+      {canViewFinancials && compraInsumo && pppPreview && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl border border-[#DDDCD1] shadow-2xl max-w-lg w-full p-6 space-y-4">
             <div className="flex items-center justify-between border-b border-[#E9E5D9] pb-3">

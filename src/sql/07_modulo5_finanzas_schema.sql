@@ -174,5 +174,5 @@ BEGIN
 END $$;
 
 -- Nota para Supabase Storage (FN-5.8):
--- Crear bucket privado 'facturas-compras' desde Dashboard -> Storage -> New Bucket (Private)
--- o ejecutando: INSERT INTO storage.buckets (id, name, public) VALUES ('facturas-compras', 'facturas-compras', false) ON CONFLICT DO NOTHING;
+-- Crear bucket privado 'facturas-ocr' desde Dashboard -> Storage -> New Bucket (Private)
+-- o ejecutando: INSERT INTO storage.buckets (id, name, public) VALUES ('facturas-ocr', 'facturas-ocr', false) ON CONFLICT DO NOTHING;

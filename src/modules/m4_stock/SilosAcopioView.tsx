@@ -156,10 +156,11 @@ export const SilosAcopioView: React.FC<Props> = ({ onNavigateMovimientos, onData
       origenDestino: extraccionDestino.trim() || 'Extracción parcial a camión / planta',
       pesoBrutoKg: tn * 1000,
       taraKg: 0,
-      humedadPct: extraccionSilo.humedadPct,
+      // Extracción física directa en toneladas (sin merma de secado adicional para coincidir 1:1 con el saldo previsualizado)
+      humedadPct: TABLA_SAGYP[extraccionSilo.cultivo].humedadBasePct,
       zarandaPct: 0,
       usuarioRegistro: user?.nombreCompleto || 'Encargado de Silos',
-      observaciones: `Extracción parcial trazada sobre ${extraccionSilo.codigo}`,
+      observaciones: `Extracción parcial física trazada sobre ${extraccionSilo.codigo} (Humedad silo: ${extraccionSilo.humedadPct}%)`,
     });
 
     setExtraccionSilo(null);

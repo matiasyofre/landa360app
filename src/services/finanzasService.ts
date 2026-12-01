@@ -1253,18 +1253,50 @@ export const finanzasService = {
   ): Promise<CotizacionHaciendaMAG[]> {
     const lista = await this.obtenerHaciendaMAG(tenantId);
     const now = new Date().toISOString();
+    const precioUsdKg = Number((precioArsKg / (tc > 0 ? tc : 1596)).toFixed(3));
+    const prevItem = lista.find((h) => h.categoria === categoria);
+    const variacionPct =
+      prevItem && prevItem.precioArsKg > 0
+        ? Number((((precioArsKg - prevItem.precioArsKg) / prevItem.precioArsKg) * 100).toFixed(2))
+        : 0;
+
     const next = lista.map((h) =>
       h.categoria === categoria
         ? {
             ...h,
             precioArsKg: Number(precioArsKg),
-            precioUsdKg: Number((precioArsKg / (tc > 0 ? tc : 1596)).toFixed(3)),
+            precioUsdKg,
+            variacionPct,
             fuente: 'Ajuste manual usuario',
             fechaCotizacion: now,
           }
         : h
     );
     localStorage.setItem(keyFor('hacienda_mag', tenantId), JSON.stringify(next));
+
+    // Persistir también en Supabase para sincronizar entre dispositivos
+    if (isValidUUID(tenantId)) {
+      try {
+        const { error } = await supabase
+          .from('finanzas_cotizaciones_hacienda')
+          .upsert(
+            {
+              tenant_id: tenantId,
+              categoria,
+              precio_ars_kg: Number(precioArsKg),
+              precio_usd_kg: precioUsdKg,
+              variacion_pct: variacionPct,
+              fuente: 'Ajuste manual usuario',
+              fecha_cotizacion: now,
+            },
+            { onConflict: 'tenant_id,categoria' }
+          );
+        if (error) console.warn('No se pudo persistir ajuste manual MAG en Supabase:', error.message);
+      } catch (err) {
+        console.warn('Fallo upsert finanzas_cotizaciones_hacienda:', err);
+      }
+    }
+
     return next;
   },
 };
