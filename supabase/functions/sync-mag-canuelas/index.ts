@@ -1,9 +1,8 @@
 // ==============================================================================
 // LANDA360 — SUPABASE EDGE FUNCTION: sync-mag-canuelas (FN-5.7)
-// Obtiene cotizaciones reales de Hacienda en Pie del Mercado Agroganadero (MAG)
-// Prioridad 1: API JSON normalizada consignatarias.com.ar/api/precios (INMAG + categorías)
-// Prioridad 2: Scraping directo de mercadoagroganadero.com.ar (soporta formato con y sin punto de miles)
-// + DolarAPI para expresar precios en ARS/kg y USD/kg.
+// Extrae precios reales por categoría e Índice INMAG desde las tablas HTML
+// oficiales de Mercado Agroganadero de Cañuelas (mercadoagroganadero.com.ar)
+// parseando exclusivamente filas <tr>/<td> con decimales (evita confundir cabezas).
 // ==============================================================================
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
@@ -23,18 +22,11 @@ interface HaciendaItem {
   fechaCotizacion: string;
 }
 
-function parseNumFlexible(raw: string | number): number {
-  if (typeof raw === 'number') return Number.isFinite(raw) ? raw : 0;
+function parseNumAR(raw: string): number {
   const s = String(raw || '').replace(/[^\d.,-]/g, '').trim();
   if (!s) return 0;
-  // Formato argentino con coma decimal (ej: 2.850,50 o 2850,50)
   if (s.includes(',') && (!s.includes('.') || s.lastIndexOf(',') > s.lastIndexOf('.'))) {
     const n = parseFloat(s.replace(/\./g, '').replace(',', '.'));
-    return Number.isFinite(n) ? n : 0;
-  }
-  // Formato con punto de miles sin decimales (ej: 2.850)
-  if (/^\d{1,2}\.\d{3}$/.test(s)) {
-    const n = parseFloat(s.replace(/\./g, ''));
     return Number.isFinite(n) ? n : 0;
   }
   const n = parseFloat(s.replace(/,/g, ''));
@@ -52,141 +44,116 @@ async function fetchTcOficial(): Promise<number> {
   return 1600;
 }
 
-/**
- * Prioridad 1: API JSON de consignatarias.com.ar/api/precios (datos oficiales MAG Cañuelas)
- */
-async function fetchConsignatariasApi(tc: number): Promise<{ items: HaciendaItem[]; debug: string }> {
-  try {
-    const res = await fetch('https://www.consignatarias.com.ar/api/precios', {
-      headers: {
-        Accept: 'application/json',
-        'User-Agent': 'Landa360/1.0 (+https://landa360.com)',
-      },
-    });
-    if (!res.ok) {
-      return { items: [], debug: `consignatarias HTTP ${res.status}` };
-    }
-
-    const json = await res.json();
-    const now = json?.fecha || json?.date || json?.ultima_actualizacion || new Date().toISOString();
-    const items: HaciendaItem[] = [];
-
-    // 1. Buscar Índice INMAG / Arrendamiento
-    const inmagObj = json?.inmag || json?.data?.inmag || json?.indices?.inmag;
-    const inmagVal =
-      typeof inmagObj === 'number'
-        ? inmagObj
-        : parseNumFlexible(inmagObj?.valor ?? inmagObj?.precio ?? inmagObj?.actual ?? inmagObj?.promedio ?? 0);
-
-    if (inmagVal >= 500 && inmagVal <= 25000) {
-      items.push({
-        categoria: 'Índice Novillo MAG (INMAG)',
-        precioArsKg: Number(inmagVal.toFixed(2)),
-        precioUsdKg: Number((inmagVal / tc).toFixed(3)),
-        variacionPct: Number(parseNumFlexible(inmagObj?.variacion ?? inmagObj?.variacion_pct ?? 0).toFixed(2)),
-        fuente: 'MAG Cañuelas (via consignatarias.com.ar)',
-        fechaCotizacion: String(now),
-      });
-    }
-
-    // 2. Buscar categorías (puede venir como objeto o como array)
-    const rawCats = json?.categorias || json?.data?.categorias || json?.precios || json?.categories;
-    if (Array.isArray(rawCats)) {
-      for (const c of rawCats) {
-        const nombre = String(c?.nombre || c?.categoria || c?.name || '').trim();
-        const precio = parseNumFlexible(c?.promedio ?? c?.precio ?? c?.valor ?? c?.mediana ?? c?.maximo ?? 0);
-        if (nombre && precio >= 500 && precio <= 25000) {
-          items.push({
-            categoria: nombre,
-            precioArsKg: Number(precio.toFixed(2)),
-            precioUsdKg: Number((precio / tc).toFixed(3)),
-            variacionPct: Number(parseNumFlexible(c?.variacion ?? c?.variacion_pct ?? 0).toFixed(2)),
-            fuente: 'MAG Cañuelas (via consignatarias.com.ar)',
-            fechaCotizacion: String(now),
-          });
-        }
-      }
-    } else if (rawCats && typeof rawCats === 'object') {
-      for (const [k, v] of Object.entries<any>(rawCats)) {
-        const precio =
-          typeof v === 'number'
-            ? v
-            : parseNumFlexible(v?.promedio ?? v?.precio ?? v?.valor ?? v?.mediana ?? v?.actual ?? 0);
-        if (precio >= 500 && precio <= 25000) {
-          const nombre = String(v?.nombre || k)
-            .replace(/_/g, ' ')
-            .replace(/\b\w/g, (l) => l.toUpperCase());
-          items.push({
-            categoria: nombre,
-            precioArsKg: Number(precio.toFixed(2)),
-            precioUsdKg: Number((precio / tc).toFixed(3)),
-            variacionPct: Number(parseNumFlexible(v?.variacion ?? v?.variacion_pct ?? 0).toFixed(2)),
-            fuente: 'MAG Cañuelas (via consignatarias.com.ar)',
-            fechaCotizacion: String(now),
-          });
-        }
-      }
-    }
-
-    return {
-      items,
-      debug: items.length > 0 ? `consignatarias OK (${items.length})` : `consignatarias JSON keys: ${Object.keys(json || {}).join(',')}`,
-    };
-  } catch (err) {
-    return { items: [], debug: `consignatarias error: ${err instanceof Error ? err.message : String(err)}` };
-  }
+function stripTags(html: string): string {
+  return html
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 /**
- * Prioridad 2: Scraping directo al portal oficial de MAG Cañuelas
+ * Parsea tablas reales <tr>/<td> de precios por categoría de MAG Cañuelas.
+ * Exige precios decimales con coma (ej: 2.850,00 o 2850,50) para no tomar conteo de cabezas.
  */
-function extraerCategoriasMAGHtml(html: string, tc: number): HaciendaItem[] {
+function parsearTablasMAG(html: string, tc: number): HaciendaItem[] {
   const now = new Date().toISOString();
-  const cleanText = html
-    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/\s+/g, ' ');
+  const cleanHtml = html
+    .replace(/<script[\s\S]*?<\/script>/gi, '')
+    .replace(/<style[\s\S]*?<\/style>/gi, '')
+    .replace(/<select[\s\S]*?<\/select>/gi, '');
 
-  const targets: Array<{ categoria: string; regex: RegExp }> = [
-    { categoria: 'Índice Novillo MAG (INMAG)', regex: /(?:INMAG|[ÍI]ndice\s+Novillo(?:\s+Arrendamiento)?)/i },
-    { categoria: 'Novillito', regex: /\bNOVILLITO[S]?\b/i },
-    { categoria: 'Novillo', regex: /\bNOVILLO[S]?\b/i },
-    { categoria: 'Vaquillona', regex: /\bVAQUILLONA[S]?\b/i },
-    { categoria: 'Vaca', regex: /\bVACA[S]?\b/i },
-    { categoria: 'Ternero / Ternera', regex: /\bTERNERO[S]?\b/i },
-    { categoria: 'Toro', regex: /\bTORO[S]?\b/i },
-  ];
+  const rows = [...cleanHtml.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)];
+  const mapaCategorias = new Map<string, number[]>();
 
-  const items: HaciendaItem[] = [];
+  const normalizarCategoria = (texto: string): string | null => {
+    const u = texto.toUpperCase();
+    if (/TOTAL|SUBTOTAL|PROMEDIO GENERAL|PROM\.|CATEGORIA|MINIMO|MAXIMO/.test(u)) return null;
+    if (/NOVILLITO/.test(u)) return 'Novillito';
+    if (/NOVILLO/.test(u)) return 'Novillo';
+    if (/VAQUILLONA/.test(u)) return 'Vaquillona';
+    if (/TERNER/.test(u)) return 'Ternero / Ternera';
+    if (/VACA/.test(u)) return 'Vaca';
+    if (/TORO/.test(u)) return 'Toro';
+    if (/\bMEJ\b/.test(u)) return 'MEJ';
+    return null;
+  };
 
-  for (const t of targets) {
-    for (const m of cleanText.matchAll(new RegExp(t.regex.source, 'gi'))) {
-      if (m.index === undefined) continue;
-      const slice = cleanText.slice(m.index, m.index + 260);
-      // Soporta tanto "2.850,50" como "2850,50" o "2850.50"
-      const numMatches = [...slice.matchAll(/\$?\s*([\d]{1,2}\.?\d{3}(?:[.,]\d{1,3})?)/g)];
-      const validos = numMatches
-        .map((x) => parseNumFlexible(x[1]))
-        .filter((v) => v >= 800 && v <= 20000);
+  for (const rowMatch of rows) {
+    const cells = [...rowMatch[1].matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi)].map((c) => stripTags(c[1]));
+    if (cells.length < 4) continue;
 
-      if (validos.length > 0) {
-        const precioArsKg = Number(validos[validos.length >= 2 ? 1 : 0].toFixed(2));
-        items.push({
-          categoria: t.categoria,
-          precioArsKg,
-          precioUsdKg: Number((precioArsKg / tc).toFixed(3)),
-          variacionPct: 0,
-          fuente: 'MAG Cañuelas (Oficial)',
-          fechaCotizacion: now,
-        });
-        break;
+    const cat = normalizarCategoria(cells[0]);
+    if (!cat) continue;
+
+    // Buscar celdas con formato de precio decimal argentino (ej: 2.850,50 o 2850,00) en rango realista
+    const preciosFila: number[] = [];
+    for (let i = 1; i < cells.length; i++) {
+      const cell = cells[i];
+      if (!/\d+,\d{2,3}/.test(cell)) continue; // Ignora enteros puros (cabezas / kg totales)
+      const val = parseNumAR(cell);
+      if (val >= 1000 && val <= 15000) {
+        preciosFila.push(val);
       }
+    }
+
+    if (preciosFila.length >= 2) {
+      // En MAG las columnas son: Mínimo, Máximo, Promedio, Mediana -> índice 2 es Promedio (o el medio)
+      const promedio = preciosFila.length >= 3 ? preciosFila[2] : preciosFila[Math.floor(preciosFila.length / 2)];
+      const arr = mapaCategorias.get(cat) || [];
+      arr.push(promedio);
+      mapaCategorias.set(cat, arr);
     }
   }
 
-  return items;
+  const out: HaciendaItem[] = [];
+  for (const [categoria, valores] of mapaCategorias.entries()) {
+    const avg = valores.reduce((a, b) => a + b, 0) / valores.length;
+    out.push({
+      categoria,
+      precioArsKg: Number(avg.toFixed(2)),
+      precioUsdKg: Number((avg / tc).toFixed(3)),
+      variacionPct: 0,
+      fuente: 'MAG Cañuelas (Oficial)',
+      fechaCotizacion: now,
+    });
+  }
+
+  return out;
+}
+
+/**
+ * Extrae Índice Novillo MAG (INMAG) desde haciinfo000011 o inicio.dll
+ */
+function extraerInmagHtml(html: string, tc: number): HaciendaItem | null {
+  const cleanHtml = html
+    .replace(/<script[\s\S]*?<\/script>/gi, '')
+    .replace(/<style[\s\S]*?<\/style>/gi, '');
+
+  const rows = [...cleanHtml.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)];
+  for (const rowMatch of rows) {
+    const cells = [...rowMatch[1].matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi)].map((c) => stripTags(c[1]));
+    const rowText = cells.join(' ');
+    // Buscar fila de fecha reciente DD/MM/YYYY con índice decimal (ej: 3.124,567)
+    if (/\d{2}\/\d{2}\/\d{4}/.test(rowText)) {
+      for (const cell of cells) {
+        if (/\d[\d.]*,\d{2,3}/.test(cell)) {
+          const val = parseNumAR(cell);
+          if (val >= 1200 && val <= 15000) {
+            return {
+              categoria: 'Índice Novillo MAG (INMAG)',
+              precioArsKg: Number(val.toFixed(2)),
+              precioUsdKg: Number((val / tc).toFixed(3)),
+              variacionPct: 0,
+              fuente: 'MAG Cañuelas (Oficial)',
+              fechaCotizacion: new Date().toISOString(),
+            };
+          }
+        }
+      }
+    }
+  }
+  return null;
 }
 
 Deno.serve(async (req: Request) => {
@@ -205,50 +172,50 @@ Deno.serve(async (req: Request) => {
     }
 
     const tc = await fetchTcOficial();
-    const debugLog: string[] = [];
-    let cotizaciones: HaciendaItem[] = [];
-    let fuenteFinal = 'Sin rueda activa / fallback manual';
+    const headers = {
+      'User-Agent':
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+      Accept: 'text/html,application/xhtml+xml',
+    };
 
-    // 1. Intentar Consignatarias API JSON (MAG Cañuelas normalizado)
-    const consRes = await fetchConsignatariasApi(tc);
-    debugLog.push(consRes.debug);
-    if (consRes.items.length > 0) {
-      cotizaciones = consRes.items;
-      fuenteFinal = 'MAG Cañuelas (via consignatarias.com.ar)';
+    let cotizaciones: HaciendaItem[] = [];
+    let inmag: HaciendaItem | null = null;
+    const debugLog: string[] = [];
+
+    // 1. Precios por categoría (última rueda activa)
+    const urlsPrecios = [
+      'https://www.mercadoagroganadero.com.ar/dll/hacienda1.dll/haciinfo000002',
+      'https://www.mercadoagroganadero.com.ar/dll/hacienda2.dll/haciinfo000002',
+    ];
+    for (const url of urlsPrecios) {
+      try {
+        const res = await fetch(url, { headers });
+        debugLog.push(`precios ${url} -> ${res.status}`);
+        if (res.ok) {
+          const html = await res.text();
+          const parsed = parsearTablasMAG(html, tc);
+          if (parsed.length > cotizaciones.length) cotizaciones = parsed;
+          if (cotizaciones.length >= 4) break;
+        }
+      } catch (e) {
+        debugLog.push(`precios err: ${String(e)}`);
+      }
     }
 
-    // 2. Fallback: Scraping directo a mercadoagroganadero.com.ar
-    if (cotizaciones.length === 0) {
-      const urls = [
-        'https://www.mercadoagroganadero.com.ar/dll/hacienda1.dll/haciinfo000002',
-        'https://www.mercadoagroganadero.com.ar/dll/hacienda2.dll/haciinfo000002',
-        'https://www.mercadoagroganadero.com.ar/dll/inicio.dll',
-        'https://www.mercadoagroganadero.com.ar/',
-      ];
-
-      for (const url of urls) {
-        try {
-          const res = await fetch(url, {
-            headers: {
-              'User-Agent':
-                'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
-              Accept: 'text/html,application/xhtml+xml',
-            },
-          });
-          debugLog.push(`${url} -> HTTP ${res.status}`);
-          if (res.ok) {
-            const html = await res.text();
-            const parsed = extraerCategoriasMAGHtml(html, tc);
-            if (parsed.length > cotizaciones.length) {
-              cotizaciones = parsed;
-              fuenteFinal = 'MAG Cañuelas (Oficial)';
-            }
-            if (cotizaciones.length >= 4) break;
-          }
-        } catch (err) {
-          debugLog.push(`${url} -> ERR ${err instanceof Error ? err.message : String(err)}`);
-        }
+    // 2. Índice Novillo Arrendamiento / INMAG
+    try {
+      const resIdx = await fetch('https://www.mercadoagroganadero.com.ar/dll/hacienda1.dll/haciinfo000011', { headers });
+      debugLog.push(`inmag -> ${resIdx.status}`);
+      if (resIdx.ok) {
+        const htmlIdx = await resIdx.text();
+        inmag = extraerInmagHtml(htmlIdx, tc);
       }
+    } catch (e) {
+      debugLog.push(`inmag err: ${String(e)}`);
+    }
+
+    if (inmag) {
+      cotizaciones = [inmag, ...cotizaciones.filter((c) => c.categoria !== inmag!.categoria)];
     }
 
     // 3. Persistir en Supabase si vino tenant_id
@@ -273,7 +240,7 @@ Deno.serve(async (req: Request) => {
     return new Response(
       JSON.stringify({
         ok: cotizaciones.length > 0,
-        fuente: fuenteFinal,
+        fuente: cotizaciones.length > 0 ? 'MAG Cañuelas (Oficial)' : 'Sin tabla de rueda activa hoy',
         tcReferencia: tc,
         cotizaciones,
         debugFuentes: debugLog,
