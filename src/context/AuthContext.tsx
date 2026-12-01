@@ -90,8 +90,13 @@ const ROLES_PREDETERMINADOS = (tenantId: string): Rol[] => [
       'fn_4_5_ppp_insumos',
       'fn_4_7_auditoria_galpon',
       'fn_5_1_caja_bimonetaria',
-      'fn_5_2_ocr_facturas',
-      'fn_5_3_cheques_cartera',
+      'fn_5_2_comprobantes_gastos',
+      'fn_5_3_tc_inmutable',
+      'fn_5_4_cheques_cartera',
+      'fn_5_5_calendario_vencimientos',
+      'fn_5_6_cashflow_proyectado',
+      'fn_5_7_monitor_cotizaciones',
+      'fn_5_8_ocr_facturas',
       'fn_7_2_resultado_operativo'
     ]
   }
