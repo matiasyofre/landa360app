@@ -65,7 +65,7 @@ export function RolesManager() {
     if (!nuevoNombre.trim()) return;
 
     setIsSaving(true);
-    const funcionesIniciales = ['fn_2_5_cierre_labor', 'fn_4_1_stock_galpon', 'fn_6_1_pluviometro'];
+    const funcionesIniciales = ['fn_2_5_cierre_labor', 'fn_4_4_galpon_insumos', 'fn_6_1_pluviometro'];
     await crearNuevoRol(nuevoNombre, nuevaDesc, funcionesIniciales);
     setIsSaving(false);
     setNuevoNombre('');

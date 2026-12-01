@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { Lock, ShieldCheck, KeyRound, LogOut, ArrowRight, AlertCircle } from 'lucide-react';
+import { supabase } from '../../config/supabase';
+import { Lock, ShieldCheck, KeyRound, LogOut, ArrowRight, AlertCircle, Loader2 } from 'lucide-react';
 
 interface LockScreenProps {
   onUnlock: () => void;
@@ -10,15 +11,55 @@ export function LockScreen({ onUnlock }: LockScreenProps) {
   const { user, tenant, logout } = useAuth();
   const [pin, setPin] = useState<string>('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [isVerifying, setIsVerifying] = useState<boolean>(false);
 
-  const handleUnlock = (e: React.FormEvent) => {
+  const isDemoUser = Boolean(user?.id?.startsWith('usr_demo_'));
+
+  const handleUnlock = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (pin.length < 4) {
-      setErrorMsg('Ingresá tu PIN o clave de seguridad (mínimo 4 caracteres).');
+    setErrorMsg(null);
+
+    if (pin.trim().length < 4) {
+      setErrorMsg('Ingresá tu contraseña o PIN de seguridad (mínimo 4 caracteres).');
       return;
     }
-    setErrorMsg(null);
-    onUnlock();
+
+    // Para sesiones Demo sin cuenta Supabase, exigir PIN oficial de prueba ('1234' o 'landa360')
+    if (isDemoUser) {
+      if (pin.trim() !== '1234' && pin.trim().toLowerCase() !== 'landa360') {
+        setErrorMsg('PIN incorrecto para sesión de prueba (usá "1234" o "landa360").');
+        return;
+      }
+      setPin('');
+      onUnlock();
+      return;
+    }
+
+    // Para cuentas reales de Supabase Auth, re-verificar la contraseña del usuario activo
+    if (!user?.email) {
+      setErrorMsg('No se pudo identificar el correo de la sesión. Cerrá sesión e ingresá nuevamente.');
+      return;
+    }
+
+    setIsVerifying(true);
+    try {
+      const { error } = await supabase.auth.signInWithPassword({
+        email: user.email,
+        password: pin.trim()
+      });
+
+      if (error) {
+        setErrorMsg('Contraseña incorrecta. Verificá tu clave o cerrá sesión completamente.');
+        return;
+      }
+
+      setPin('');
+      onUnlock();
+    } catch {
+      setErrorMsg('No se pudo verificar la clave en este momento. Intentá nuevamente.');
+    } finally {
+      setIsVerifying(false);
+    }
   };
 
   return (
@@ -73,11 +114,26 @@ export function LockScreen({ onUnlock }: LockScreenProps) {
 
           <button
             type="submit"
-            className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-campo-verde hover:bg-campo-oliva text-white font-bold text-xs uppercase tracking-wider font-mono transition-all shadow-sm"
+            disabled={isVerifying}
+            className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-campo-verde hover:bg-campo-oliva text-white font-bold text-xs uppercase tracking-wider font-mono transition-all shadow-sm disabled:opacity-50"
           >
-            <span>Desbloquear Pantalla</span>
-            <ArrowRight className="w-4 h-4" />
+            {isVerifying ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>Verificando...</span>
+              </>
+            ) : (
+              <>
+                <span>Desbloquear Pantalla</span>
+                <ArrowRight className="w-4 h-4" />
+              </>
+            )}
           </button>
+          {isDemoUser && (
+            <p className="text-[10px] font-mono text-campo-muted">
+              Modo demo activo &bull; PIN de desbloqueo: <strong className="text-campo-texto">1234</strong>
+            </p>
+          )}
         </form>
 
         {/* Botón Salir */}

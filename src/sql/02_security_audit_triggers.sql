@@ -9,34 +9,33 @@ CREATE OR REPLACE FUNCTION public.fn_audit_trigger()
 RETURNS TRIGGER AS $$
 DECLARE
     v_tenant_id UUID;
-    v_record_id UUID;
+    v_record_id VARCHAR(100);
     v_old_values JSONB := NULL;
     v_new_values JSONB := NULL;
 BEGIN
-    -- Determinar tenant_id y record_id según la operación
+    -- Determinar tenant_id y record_id (como texto) para cualquier tabla auditada
     IF TG_OP = 'DELETE' THEN
-        v_record_id := CASE WHEN TG_TABLE_NAME = 'tenants' THEN OLD.id ELSE NULL END;
+        v_old_values := to_jsonb(OLD);
+        v_record_id := v_old_values->>'id';
         v_tenant_id := CASE 
             WHEN TG_TABLE_NAME = 'tenants' THEN OLD.id 
-            WHEN TG_TABLE_NAME = 'audit_log' THEN OLD.tenant_id
-            ELSE OLD.tenant_id 
+            ELSE (v_old_values->>'tenant_id')::UUID 
         END;
-        v_old_values := to_jsonb(OLD);
     ELSIF TG_OP = 'UPDATE' THEN
-        v_record_id := CASE WHEN TG_TABLE_NAME = 'tenants' THEN NEW.id ELSE NULL END;
-        v_tenant_id := CASE 
-            WHEN TG_TABLE_NAME = 'tenants' THEN NEW.id 
-            ELSE NEW.tenant_id 
-        END;
         v_old_values := to_jsonb(OLD);
         v_new_values := to_jsonb(NEW);
-    ELSIF TG_OP = 'INSERT' THEN
-        v_record_id := CASE WHEN TG_TABLE_NAME = 'tenants' THEN NEW.id ELSE NULL END;
+        v_record_id := v_new_values->>'id';
         v_tenant_id := CASE 
             WHEN TG_TABLE_NAME = 'tenants' THEN NEW.id 
-            ELSE NEW.tenant_id 
+            ELSE (v_new_values->>'tenant_id')::UUID 
         END;
+    ELSIF TG_OP = 'INSERT' THEN
         v_new_values := to_jsonb(NEW);
+        v_record_id := v_new_values->>'id';
+        v_tenant_id := CASE 
+            WHEN TG_TABLE_NAME = 'tenants' THEN NEW.id 
+            ELSE (v_new_values->>'tenant_id')::UUID 
+        END;
     END IF;
 
     -- Insertar en la bitácora inmutable audit_log

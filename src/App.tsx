@@ -46,8 +46,11 @@ function DashboardView() {
   if (!user) {
     return (
       <AuthScreen
-        onAuthSuccess={(authenticatedUser) => {
+        onAuthSuccess={(authenticatedUser, initialRolId) => {
           setUser(authenticatedUser);
+          if (initialRolId) {
+            cambiarRolActivo(initialRolId);
+          }
         }}
       />
     );
@@ -241,7 +244,11 @@ function DashboardView() {
         {/* ================================================================== */}
         {moduloActivo === 'M3' && (
           <ModuloGanaderoHub
-            canViewFinancials={rolActivo?.nombre !== 'Capataz' && rolActivo?.nombre !== 'Contratista'}
+            canViewFinancials={
+              Boolean(rolActivo?.funcionesIds?.includes('fn_1_3_privacidad_precios')) &&
+              !rolActivo?.nombre.toLowerCase().includes('capataz') &&
+              !rolActivo?.nombre.toLowerCase().includes('contratista')
+            }
           />
         )}
 
@@ -358,7 +365,7 @@ function DashboardView() {
 
       {/* Footer */}
       <footer className="border-t border-campo-borde p-4 text-center text-xs text-campo-muted font-mono bg-campo-blanco">
-        Campo360 &bull; Plataforma Integral de Gestión Agropecuaria &bull; Sistema Oficial
+        Landa360 &bull; Plataforma Integral de Gestión Agropecuaria &bull; Sistema Oficial
       </footer>
     </div>
   );

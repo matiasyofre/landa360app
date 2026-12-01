@@ -234,6 +234,7 @@ export const LotesCatastroView: React.FC = () => {
           nombre: formLote.nombre,
           superficieHa: Number(formLote.superficieHa),
           aptitud: formLote.aptitud,
+          poligonoGeo: loteEnEdicion?.poligonoGeo,
           colorHex: cultivo?.colorHex,
           notas: formLote.notas
         },

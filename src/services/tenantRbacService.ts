@@ -146,9 +146,15 @@ export const rbacService = {
   async crearRol(tenantId: string, nombre: string, descripcion: string, funcionesIds: string[]): Promise<Rol | null> {
     if (!isValidUUID(tenantId)) return null;
     try {
+      const nuevoRolId =
+        typeof crypto !== 'undefined' && crypto.randomUUID
+          ? `rol_${crypto.randomUUID().slice(0, 8)}`
+          : `rol_${Date.now()}`;
+
       const { data: rol, error: rolError } = await supabase
         .from('roles')
         .insert({
+          id: nuevoRolId,
           tenant_id: tenantId,
           nombre: nombre.trim(),
           descripcion: descripcion.trim(),
@@ -166,17 +172,9 @@ export const rbacService = {
           funcion_id: fId,
           tenant_id: tenantId
         }));
-        await supabase.from('rol_funciones').insert(rows);
+        const { error: rfError } = await supabase.from('rol_funciones').insert(rows);
+        if (rfError) console.warn('No se pudieron guardar funciones del rol:', rfError.message);
       }
-
-      // Bitácora inmutable
-      await supabase.from('audit_log').insert({
-        tenant_id: tenantId,
-        tabla_afectada: 'roles',
-        registro_id: rol.id,
-        accion: 'INSERT',
-        valores_nuevos: { nombre, descripcion, funciones: funcionesIds }
-      });
 
       return {
         id: rol.id,

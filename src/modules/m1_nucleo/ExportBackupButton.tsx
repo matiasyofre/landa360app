@@ -1,6 +1,11 @@
 import { useState } from 'react';
 import { supabase } from '../../config/supabase';
 import { useAuth } from '../../context/AuthContext';
+import { isValidUUID } from '../../services/tenantRbacService';
+import { agricolaService } from '../../services/agricolaService';
+import { ganaderiaService } from '../../services/ganaderiaService';
+import { stockService } from '../../services/stockService';
+import { finanzasService } from '../../services/finanzasService';
 import { 
   Download, 
   ShieldCheck, 
@@ -10,7 +15,7 @@ import {
 } from 'lucide-react';
 
 export function ExportBackupButton() {
-  const { tenant } = useAuth();
+  const { tenant, user } = useAuth();
   const [isExporting, setIsExporting] = useState<boolean>(false);
   const [lastExportDate, setLastExportDate] = useState<string | null>(null);
 
@@ -19,47 +24,134 @@ export function ExportBackupButton() {
     setIsExporting(true);
 
     try {
-      const [tenantsRes, rolesRes, usuariosRes, auditRes] = await Promise.all([
-        supabase.from('tenants').select('*').eq('id', tenant.id),
-        supabase.from('roles').select('*').eq('tenant_id', tenant.id),
-        supabase.from('usuarios').select('*').eq('tenant_id', tenant.id),
-        supabase.from('audit_log').select('*').eq('tenant_id', tenant.id)
+      const tenantUuid = isValidUUID(tenant.id);
+      const [
+        tenantsRes,
+        rolesRes,
+        rolFuncionesRes,
+        usuariosRes,
+        auditRes,
+        campanasM2,
+        cultivosM2,
+        lotesM2,
+        otsM2,
+        monitoreosM2,
+        silosM4,
+        movGranosM4,
+        insumosM4,
+        movInsumosM4,
+        pedidosM4,
+        auditoriasM4,
+        cuentasM5,
+        comprobantesM5,
+        chequesM5,
+        movCajaM5,
+        cobranzasM5
+      ] = await Promise.all([
+        tenantUuid ? supabase.from('tenants').select('*').eq('id', tenant.id) : Promise.resolve({ data: [tenant] }),
+        tenantUuid ? supabase.from('roles').select('*').eq('tenant_id', tenant.id) : Promise.resolve({ data: [] }),
+        tenantUuid ? supabase.from('rol_funciones').select('*').eq('tenant_id', tenant.id) : Promise.resolve({ data: [] }),
+        tenantUuid ? supabase.from('usuarios').select('*').eq('tenant_id', tenant.id) : Promise.resolve({ data: [] }),
+        tenantUuid ? supabase.from('audit_log').select('*').eq('tenant_id', tenant.id) : Promise.resolve({ data: [] }),
+        agricolaService.obtenerCampanas(tenant.id).catch(() => []),
+        agricolaService.obtenerCultivos(tenant.id).catch(() => []),
+        agricolaService.obtenerLotes(tenant.id).catch(() => []),
+        agricolaService.obtenerOTs(tenant.id).catch(() => []),
+        agricolaService.obtenerMonitoreos(tenant.id).catch(() => []),
+        stockService.obtenerSilos(tenant.id).catch(() => []),
+        stockService.obtenerMovimientosGranos(tenant.id).catch(() => []),
+        stockService.obtenerInsumos(tenant.id).catch(() => []),
+        stockService.obtenerMovimientosInsumos(tenant.id).catch(() => []),
+        stockService.obtenerPedidosReposicion(tenant.id).catch(() => []),
+        stockService.obtenerAjustesAuditoria(tenant.id).catch(() => []),
+        finanzasService.obtenerCuentas(tenant.id).catch(() => []),
+        finanzasService.obtenerComprobantes(tenant.id).catch(() => []),
+        finanzasService.obtenerCheques(tenant.id).catch(() => []),
+        finanzasService.obtenerMovimientosCaja(tenant.id).catch(() => []),
+        finanzasService.obtenerCobranzas(tenant.id).catch(() => [])
       ]);
+
+      const campanaActiva = campanasM2.find((c) => c.activa) || campanasM2[0];
+      const margenesM2 = campanaActiva
+        ? await agricolaService.obtenerMargenesBrutos(tenant.id, campanaActiva.id).catch(() => [])
+        : [];
 
       const backupData = {
         metadata: {
           sistema: 'Landa360',
-          version: 'Escenario A (MVP)',
+          version: 'Escenario A (M1–M5 Completo)',
           tenantId: tenant.id,
           cuit: tenant.cuit,
           nombreFantasia: tenant.nombreFantasia,
           fechaExportacion: new Date().toISOString(),
-          generadoPor: 'Propietario / Administrador'
+          generadoPor: user?.nombreCompleto || 'Propietario / Administrador'
         },
-        establecimiento: tenantsRes.data || [tenant],
-        roles: rolesRes.data || [],
-        usuarios: usuariosRes.data || [],
-        bitacoraAuditoria: auditRes.data || []
+        m1_nucleo: {
+          establecimiento: tenantsRes.data || [tenant],
+          roles: rolesRes.data || [],
+          rolFunciones: rolFuncionesRes.data || [],
+          usuarios: usuariosRes.data || [],
+          bitacoraAuditoria: auditRes.data || []
+        },
+        m2_agricola: {
+          campanas: campanasM2,
+          cultivos: cultivosM2,
+          lotes: lotesM2,
+          ordenesTrabajo: otsM2,
+          monitoreosPlagas: monitoreosM2,
+          margenesBrutos: margenesM2
+        },
+        m3_ganaderia: {
+          categorias: ganaderiaService.getCategorias(),
+          rodeos: ganaderiaService.getRodeos(),
+          potreros: ganaderiaService.getPotreros(),
+          razas: ganaderiaService.getRazas(),
+          farmacos: ganaderiaService.getFarmacos(),
+          animales: ganaderiaService.getAnimales(),
+          movimientos: ganaderiaService.getMovimientos(),
+          pesadas: ganaderiaService.getPesadas(),
+          eventosSanitarios: ganaderiaService.getEventosSanitarios(),
+          costos: ganaderiaService.getCostos()
+        },
+        m4_stock: {
+          silos: silosM4,
+          movimientosGranos: movGranosM4,
+          insumos: insumosM4,
+          movimientosInsumos: movInsumosM4,
+          pedidosReposicion: pedidosM4,
+          auditoriasGalpon: auditoriasM4
+        },
+        m5_finanzas: {
+          cuentas: cuentasM5,
+          comprobantes: comprobantesM5,
+          cheques: chequesM5,
+          movimientosCaja: movCajaM5,
+          cobranzasProyectadas: cobranzasM5
+        }
       };
 
-      const jsonString = `data:text/json;charset=utf-8,${encodeURIComponent(
-        JSON.stringify(backupData, null, 2)
-      )}`;
+      const blob = new Blob([JSON.stringify(backupData, null, 2)], {
+        type: 'application/json;charset=utf-8'
+      });
+      const objectUrl = URL.createObjectURL(blob);
 
       const downloadAnchor = document.createElement('a');
       const filename = `backup_landa360_${tenant.cuit.replace(/[^0-9]/g, '')}_${new Date().toISOString().split('T')[0]}.json`;
-      downloadAnchor.setAttribute('href', jsonString);
+      downloadAnchor.setAttribute('href', objectUrl);
       downloadAnchor.setAttribute('download', filename);
       document.body.appendChild(downloadAnchor);
       downloadAnchor.click();
       downloadAnchor.remove();
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
 
-      await supabase.from('audit_log').insert({
-        tenant_id: tenant.id,
-        tabla_afectada: 'sistema',
-        accion: 'EXPORTACION_BACKUP_COMPLETO',
-        valores_nuevos: { archivo: filename, fecha: new Date().toISOString() }
-      });
+      if (tenantUuid) {
+        await supabase.from('audit_log').insert({
+          tenant_id: tenant.id,
+          tabla_afectada: 'sistema',
+          accion: 'EXPORTACION_BACKUP_COMPLETO',
+          valores_nuevos: { archivo: filename, modulos: ['M1', 'M2', 'M3', 'M4', 'M5'], fecha: new Date().toISOString() }
+        });
+      }
 
       setLastExportDate(new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }));
     } catch (err) {

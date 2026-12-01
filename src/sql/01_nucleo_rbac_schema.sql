@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS public.tenants (
 
 -- 3. Tabla de Roles Dinámicos por Tenant (FN-1.2)
 CREATE TABLE IF NOT EXISTS public.roles (
-    id VARCHAR(100) PRIMARY KEY,
+    id VARCHAR(100) PRIMARY KEY DEFAULT ('rol_' || substr(uuid_generate_v4()::text, 1, 8)),
     tenant_id UUID REFERENCES public.tenants(id) ON DELETE CASCADE,
     nombre VARCHAR(100) NOT NULL,
     descripcion TEXT,
@@ -104,6 +104,11 @@ BEGIN
         FOR ALL USING (auth.role() = 'authenticated' OR auth.role() = 'anon');
 
     DROP POLICY IF EXISTS "permitir_audit_log" ON public.audit_log;
-    CREATE POLICY "permitir_audit_log" ON public.audit_log
-        FOR ALL USING (true);
+    DROP POLICY IF EXISTS "permitir_lectura_audit_log" ON public.audit_log;
+    DROP POLICY IF EXISTS "permitir_insercion_audit_log" ON public.audit_log;
+    -- Append-only: solo lectura e inserción (prohíbe UPDATE y DELETE en bitácora inmutable)
+    CREATE POLICY "permitir_lectura_audit_log" ON public.audit_log
+        FOR SELECT USING (true);
+    CREATE POLICY "permitir_insercion_audit_log" ON public.audit_log
+        FOR INSERT WITH CHECK (auth.role() = 'authenticated' OR auth.role() = 'anon');
 END $$;

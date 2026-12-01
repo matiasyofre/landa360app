@@ -16,8 +16,16 @@ const LOCAL_STORAGE_OTS = 'landa360_ordenes_trabajo';
 const LOCAL_STORAGE_MONITOREOS = 'landa360_monitoreos_plagas';
 const LOCAL_STORAGE_MARGENES = 'landa360_margenes_brutos';
 
-function getLocalItem(key: string, legacyKey: string): string | null {
-  return localStorage.getItem(key) || localStorage.getItem(legacyKey);
+function tenantKey(baseKey: string, tenantId: string): string {
+  return `${baseKey}_${tenantId || 'default'}`;
+}
+
+function getLocalItem(baseKey: string, tenantId: string): string | null {
+  return localStorage.getItem(tenantKey(baseKey, tenantId));
+}
+
+function setLocalItem(baseKey: string, tenantId: string, value: unknown): void {
+  localStorage.setItem(tenantKey(baseKey, tenantId), JSON.stringify(value));
 }
 
 // ==============================================================================
@@ -46,7 +54,7 @@ export function calcularAreaGeodesicaWGS84(coordenadas: [number, number][]): num
     total += (lon2 - lon1) * (2 + Math.sin(lat1) + Math.sin(lat2));
   }
 
-  const areaM2 = Math.abs((total * R * R) / 4);
+  const areaM2 = Math.abs((total * R * R) / 2);
   return Number((areaM2 / 10000).toFixed(2)); // Conversión a Hectáreas
 }
 
@@ -123,14 +131,14 @@ export const agricolaService = {
           activa: item.activa,
           createdAt: item.created_at
         }));
-        localStorage.setItem(LOCAL_STORAGE_CAMPANAS, JSON.stringify(campanas));
+        setLocalItem(LOCAL_STORAGE_CAMPANAS, tenantId, campanas);
         return campanas;
       }
     } catch (err) {
       console.warn('Fallo Supabase obtenerCampanas, usando fallback local:', err);
     }
 
-    const local = getLocalItem(LOCAL_STORAGE_CAMPANAS, 'campo360_param_campanas');
+    const local = getLocalItem(LOCAL_STORAGE_CAMPANAS, tenantId);
     if (local) {
       try {
         return JSON.parse(local);
@@ -186,7 +194,7 @@ export const agricolaService = {
       };
 
       const actuales = await this.obtenerCampanas(tenantId);
-      localStorage.setItem(LOCAL_STORAGE_CAMPANAS, JSON.stringify([nueva, ...actuales.filter(c => c.id !== nueva.id)]));
+      setLocalItem(LOCAL_STORAGE_CAMPANAS, tenantId, [nueva, ...actuales.filter(c => c.id !== nueva.id)]);
       return nueva;
     } catch (err) {
       const campanaOffline: Campana = {
@@ -199,7 +207,7 @@ export const agricolaService = {
         createdAt: new Date().toISOString()
       };
       const actuales = await this.obtenerCampanas(tenantId);
-      localStorage.setItem(LOCAL_STORAGE_CAMPANAS, JSON.stringify([campanaOffline, ...actuales.filter(c => c.id !== id)]));
+      setLocalItem(LOCAL_STORAGE_CAMPANAS, tenantId, [campanaOffline, ...actuales.filter(c => c.id !== id)]);
       return campanaOffline;
     }
   },
@@ -214,7 +222,7 @@ export const agricolaService = {
 
     const actuales = await this.obtenerCampanas(tenantId);
     const actualizadas = actuales.map(c => ({ ...c, activa: c.id === campanaId }));
-    localStorage.setItem(LOCAL_STORAGE_CAMPANAS, JSON.stringify(actualizadas));
+    setLocalItem(LOCAL_STORAGE_CAMPANAS, tenantId, actualizadas);
   },
 
   // ==========================================================================
@@ -242,7 +250,7 @@ export const agricolaService = {
           descripcion: item.descripcion,
           createdAt: item.created_at
         }));
-        localStorage.setItem(LOCAL_STORAGE_CULTIVOS, JSON.stringify(cultivos));
+        setLocalItem(LOCAL_STORAGE_CULTIVOS, tenantId, cultivos);
         return cultivos;
       } else {
         return await this.sembrarCultivosIniciales(tenantId);
@@ -251,7 +259,7 @@ export const agricolaService = {
       console.warn('Fallo Supabase obtenerCultivos, usando fallback local:', err);
     }
 
-    const local = getLocalItem(LOCAL_STORAGE_CULTIVOS, 'campo360_param_cultivos');
+    const local = getLocalItem(LOCAL_STORAGE_CULTIVOS, tenantId);
     if (local) {
       try {
         const parsed = JSON.parse(local);
@@ -286,7 +294,7 @@ export const agricolaService = {
       console.warn('Fallo Supabase sembrarCultivosIniciales:', err);
     }
 
-    localStorage.setItem(LOCAL_STORAGE_CULTIVOS, JSON.stringify(listado));
+    setLocalItem(LOCAL_STORAGE_CULTIVOS, tenantId, listado);
     return listado;
   },
 
@@ -316,12 +324,12 @@ export const agricolaService = {
         createdAt: data.created_at
       };
       const actuales = await this.obtenerCultivos(tenantId);
-      localStorage.setItem(LOCAL_STORAGE_CULTIVOS, JSON.stringify([...actuales, nuevo]));
+      setLocalItem(LOCAL_STORAGE_CULTIVOS, tenantId, [...actuales, nuevo]);
       return nuevo;
     } catch (err) {
       const cultivoOffline: Cultivo = { id, tenantId, ...input, createdAt: new Date().toISOString() };
       const actuales = await this.obtenerCultivos(tenantId);
-      localStorage.setItem(LOCAL_STORAGE_CULTIVOS, JSON.stringify([...actuales, cultivoOffline]));
+      setLocalItem(LOCAL_STORAGE_CULTIVOS, tenantId, [...actuales, cultivoOffline]);
       return cultivoOffline;
     }
   },
@@ -342,7 +350,7 @@ export const agricolaService = {
 
     const actuales = await this.obtenerCultivos(tenantId);
     const actualizados = actuales.map(c => (c.id === cultivoId ? { ...c, ...updates } : c));
-    localStorage.setItem(LOCAL_STORAGE_CULTIVOS, JSON.stringify(actualizados));
+    setLocalItem(LOCAL_STORAGE_CULTIVOS, tenantId, actualizados);
     return actualizados.find(c => c.id === cultivoId) || null;
   },
 
@@ -354,7 +362,7 @@ export const agricolaService = {
     }
     const actuales = await this.obtenerCultivos(tenantId);
     const filtrados = actuales.filter(c => c.id !== cultivoId);
-    localStorage.setItem(LOCAL_STORAGE_CULTIVOS, JSON.stringify(filtrados));
+    setLocalItem(LOCAL_STORAGE_CULTIVOS, tenantId, filtrados);
     return true;
   },
 
@@ -399,14 +407,14 @@ export const agricolaService = {
           cultivoNombre: item.cultivos?.nombre,
           cultivoColor: item.cultivos?.color_hex
         }));
-        localStorage.setItem(LOCAL_STORAGE_LOTES, JSON.stringify(lotes));
+        setLocalItem(LOCAL_STORAGE_LOTES, tenantId, lotes);
         return lotes;
       }
     } catch (err) {
       console.warn('Fallo Supabase obtenerLotes, usando fallback local:', err);
     }
 
-    const local = getLocalItem(LOCAL_STORAGE_LOTES, 'campo360_lotes');
+    const local = getLocalItem(LOCAL_STORAGE_LOTES, tenantId);
     if (local) {
       try {
         const parsed = JSON.parse(local);
@@ -460,13 +468,13 @@ export const agricolaService = {
 
       const actuales = await this.obtenerLotes(tenantId);
       const actualizados = [...actuales.filter(l => l.id !== id), resultado];
-      localStorage.setItem(LOCAL_STORAGE_LOTES, JSON.stringify(actualizados));
+      setLocalItem(LOCAL_STORAGE_LOTES, tenantId, actualizados);
       return resultado;
     } catch (err) {
       const loteOffline: Lote = { id, tenantId, ...lote, createdAt: new Date().toISOString() };
       const actuales = await this.obtenerLotes(tenantId);
       const actualizados = [...actuales.filter(l => l.id !== id), loteOffline];
-      localStorage.setItem(LOCAL_STORAGE_LOTES, JSON.stringify(actualizados));
+      setLocalItem(LOCAL_STORAGE_LOTES, tenantId, actualizados);
       return loteOffline;
     }
   },
@@ -488,7 +496,7 @@ export const agricolaService = {
     }
     const actuales = await this.obtenerLotes(tenantId);
     const filtrados = actuales.filter(l => l.id !== loteId);
-    localStorage.setItem(LOCAL_STORAGE_LOTES, JSON.stringify(filtrados));
+    setLocalItem(LOCAL_STORAGE_LOTES, tenantId, filtrados);
     return true;
   },
 
@@ -562,14 +570,14 @@ export const agricolaService = {
             costoUnitarioUsd: oi.costo_unitario_usd ? Number(oi.costo_unitario_usd) : undefined
           }))
         }));
-        localStorage.setItem(LOCAL_STORAGE_OTS, JSON.stringify(ots));
+        setLocalItem(LOCAL_STORAGE_OTS, tenantId, ots);
         return ots;
       }
     } catch (err) {
       console.warn('Fallo Supabase obtenerOTs, usando fallback local:', err);
     }
 
-    const local = getLocalItem(LOCAL_STORAGE_OTS, 'campo360_ordenes_trabajo');
+    const local = getLocalItem(LOCAL_STORAGE_OTS, tenantId);
     if (local) {
       try {
         const parsed = JSON.parse(local);
@@ -660,7 +668,7 @@ export const agricolaService = {
     };
 
     const actuales = await this.obtenerOTs(tenantId);
-    localStorage.setItem(LOCAL_STORAGE_OTS, JSON.stringify([nuevaOT, ...actuales.filter(o => o.id !== id)]));
+    setLocalItem(LOCAL_STORAGE_OTS, tenantId, [nuevaOT, ...actuales.filter(o => o.id !== id)]);
     return nuevaOT;
   },
 
@@ -708,7 +716,7 @@ export const agricolaService = {
       }
       return o;
     });
-    localStorage.setItem(LOCAL_STORAGE_OTS, JSON.stringify(actualizadas));
+    setLocalItem(LOCAL_STORAGE_OTS, tenantId, actualizadas);
 
     // Integración cruzada M2 -> M4 (FN-4.4 & FN-4.5): Descuento automático de galpón a PPP vigente
     // Se ejecuta de forma no-bloqueante para mantener retrocompatibilidad con stage
@@ -762,14 +770,14 @@ export const agricolaService = {
           accionRecomendada: item.accion_recomendada,
           createdAt: item.created_at
         }));
-        localStorage.setItem(LOCAL_STORAGE_MONITOREOS, JSON.stringify(monitoreos));
+        setLocalItem(LOCAL_STORAGE_MONITOREOS, tenantId, monitoreos);
         return monitoreos;
       }
     } catch (err) {
       console.warn('Fallo Supabase obtenerMonitoreos, usando fallback local:', err);
     }
 
-    const local = getLocalItem(LOCAL_STORAGE_MONITOREOS, 'campo360_monitoreos_plagas');
+    const local = getLocalItem(LOCAL_STORAGE_MONITOREOS, tenantId);
     if (local) {
       try {
         const parsed = JSON.parse(local);
@@ -813,7 +821,7 @@ export const agricolaService = {
     };
 
     const actuales = await this.obtenerMonitoreos(tenantId);
-    localStorage.setItem(LOCAL_STORAGE_MONITOREOS, JSON.stringify([nuevo, ...actuales]));
+    setLocalItem(LOCAL_STORAGE_MONITOREOS, tenantId, [nuevo, ...actuales]);
     return nuevo;
   },
 
@@ -872,14 +880,14 @@ export const agricolaService = {
             margenTotalLoteUsd: margenTotal
           };
         });
-        localStorage.setItem(LOCAL_STORAGE_MARGENES, JSON.stringify(margenes));
+        setLocalItem(LOCAL_STORAGE_MARGENES, tenantId, margenes);
         return margenes;
       }
     } catch (err) {
       console.warn('Fallo Supabase obtenerMargenesBrutos, usando fallback:', err);
     }
 
-    const local = getLocalItem(LOCAL_STORAGE_MARGENES, 'campo360_margenes_brutos');
+    const local = getLocalItem(LOCAL_STORAGE_MARGENES, tenantId);
     if (local) {
       try {
         const parsed = JSON.parse(local);
@@ -909,7 +917,10 @@ export const agricolaService = {
     };
 
     try {
-      await supabase.from('margenes_brutos').upsert(payload);
+      const { error } = await supabase
+        .from('margenes_brutos')
+        .upsert(payload, { onConflict: 'tenant_id,lote_id,campana_id' });
+      if (error) throw error;
     } catch (err) {
       console.warn('Fallo Supabase guardarMargenBruto:', err);
     }
@@ -933,7 +944,7 @@ export const agricolaService = {
 
     const actuales = await this.obtenerMargenesBrutos(tenantId, input.campanaId);
     const actualizados = [...actuales.filter(m => m.loteId !== input.loteId), nuevo];
-    localStorage.setItem(LOCAL_STORAGE_MARGENES, JSON.stringify(actualizados));
+    setLocalItem(LOCAL_STORAGE_MARGENES, tenantId, actualizados);
     return nuevo;
   }
 };

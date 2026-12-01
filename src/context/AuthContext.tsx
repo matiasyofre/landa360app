@@ -213,10 +213,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const rolActivo = roles.find((r) => r.id === rolActivoId) || roles[0] || null;
   const funcionesActivas = rolActivo ? rolActivo.funcionesIds : [];
-  const esAdmin = Boolean(rolActivo?.id === 'rol_dueno' || user?.email?.includes('dueno') || user?.email?.includes('admin'));
-  
-  // FN-1.3: Matriz de Privacidad Estricta
-  const puedeVerPrecios = Boolean(esAdmin || funcionesActivas.includes('fn_1_3_privacidad_precios'));
+  const esRolOperativoRestringido = Boolean(
+    rolActivo?.nombre?.toLowerCase().includes('capataz') ||
+    rolActivo?.nombre?.toLowerCase().includes('contratista')
+  );
+  const esAdmin = Boolean(
+    rolActivo?.id === 'rol_dueno' ||
+    rolActivo?.nombre?.toLowerCase().includes('dueño') ||
+    rolActivo?.nombre?.toLowerCase().includes('administrador')
+  );
+
+  // FN-1.3: Matriz de Privacidad Estricta (respeta simulación en vivo de rol activo)
+  const puedeVerPrecios = Boolean(
+    !esRolOperativoRestringido &&
+    (esAdmin || funcionesActivas.includes('fn_1_3_privacidad_precios'))
+  );
 
   const cambiarRolActivo = (rolId: string) => {
     setRolActivoId(rolId);
@@ -255,8 +266,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await supabase.auth.signOut();
     setUser(null);
     setTenantState(null);
+    setRolActivoId('rol_dueno');
     localStorage.removeItem('landa360_active_user');
     localStorage.removeItem('landa360_active_tenant');
+    sessionStorage.removeItem('landa360_session_locked');
   };
 
   return (

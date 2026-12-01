@@ -121,22 +121,34 @@ export const IngestaRfidView: React.FC<Props> = ({ onLecturaConsolidada }) => {
   const handleConsolidarEnStock = () => {
     if (!resultadoParser || resultadoParser.lecturas.length === 0) return;
 
-    const animalesExistentes = ganaderiaService.getAnimales();
     const categorias = ganaderiaService.getCategorias();
     const catDefault = categorias[0]?.id || '';
 
     resultadoParser.lecturas.forEach(l => {
+      const animalesActuales = ganaderiaService.getAnimales();
       const eidKey = l.eid.replace(/\s+/g, '');
-      const exist = animalesExistentes.find(a =>
+      const exist = animalesActuales.find(a =>
         (eidKey && a.caravana_rfid?.replace(/\s+/g, '') === eidKey) ||
         (l.vid && a.caravana_visual === l.vid)
       );
 
       if (exist) {
-        // Actualizar datos del animal existente
+        // Primero actualizar metadatos operativos y ubicación del animal existente
+        const actualizado: Animal = {
+          ...exist,
+          condicion_corporal: l.condicion ?? exist.condicion_corporal,
+          tacto: l.tacto ?? exist.tacto,
+          advertencia: l.advertencia ?? exist.advertencia,
+          notas: l.nota ?? exist.notas,
+          rodeo_id: rodeoSeleccionado || exist.rodeo_id,
+          potrero_id: potreroSeleccionado || exist.potrero_id
+        };
+        ganaderiaService.saveAnimal(actualizado);
+
+        // Luego registrar la pesada para que actualice peso_actual_kg, fecha y GDP sin ser sobrescrito
         if (l.peso && l.peso > 0) {
           ganaderiaService.registrarPesada({
-            animal_id: exist.id,
+            animal_id: actualizado.id,
             fecha: l.fecha,
             hora: l.hora,
             peso_kg: l.peso,
@@ -145,12 +157,6 @@ export const IngestaRfidView: React.FC<Props> = ({ onLecturaConsolidada }) => {
             origen_pesada: 'Bastón RFID Tru-Test'
           });
         }
-        if (l.condicion) exist.condicion_corporal = l.condicion;
-        if (l.tacto) exist.tacto = l.tacto;
-        if (l.nota) exist.notas = l.nota;
-        if (rodeoSeleccionado) exist.rodeo_id = rodeoSeleccionado;
-        if (potreroSeleccionado) exist.potrero_id = potreroSeleccionado;
-        ganaderiaService.saveAnimal(exist);
       } else {
         // Dar de alta nuevo animal registrado por la manga
         const nuevo: Animal = {
@@ -163,11 +169,11 @@ export const IngestaRfidView: React.FC<Props> = ({ onLecturaConsolidada }) => {
           potrero_id: potreroSeleccionado,
           raza: 'Angus Negro',
           sexo: 'Hembra',
-          peso_actual_kg: l.peso || 0,
+          peso_actual_kg: 0,
           condicion_corporal: l.condicion,
           tacto: l.tacto,
           advertencia: l.advertencia,
-          fecha_ultima_pesada: l.peso ? l.fecha : undefined,
+          fecha_ultima_pesada: undefined,
           hora_ultima_pesada: l.hora,
           gdp_historica_kg_dia: 0,
           estado: 'Activo',

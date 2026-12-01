@@ -30,6 +30,21 @@ const STORAGE_KEY_PESADAS = 'landa360_ganaderia_pesadas';
 const STORAGE_KEY_SANIDAD = 'landa360_ganaderia_sanidad';
 const STORAGE_KEY_COSTOS = 'landa360_ganaderia_costos';
 
+function getActiveTenantId(): string {
+  try {
+    const raw = localStorage.getItem('landa360_active_tenant');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed?.id) return String(parsed.id);
+    }
+  } catch {}
+  return 'default';
+}
+
+function tenantStorageKey(baseKey: string): string {
+  return `${baseKey}_${getActiveTenantId()}`;
+}
+
 // Catálogos Paramétricos Base (Sin datos mock de animales)
 const DEFAULT_CATEGORIAS: CategoriaGanadera[] = [
   { id: 'cat-1', tenant_id: 'default', nombre: 'Vaca de Cría', sexo: 'Hembra', factor_ev: 1.00, peso_referencia_kg: 420, activo: true },
@@ -69,19 +84,19 @@ const DEFAULT_FARMACOS: FarmacoVeterinario[] = [
 export const ganaderiaService = {
   // --- LIMPIEZA TOTAL DE DATOS MOCK O DE PRUEBA ---
   limpiarDatosDePrueba() {
-    localStorage.removeItem(STORAGE_KEY_ANIMALES);
-    localStorage.removeItem(STORAGE_KEY_PESADAS);
-    localStorage.removeItem(STORAGE_KEY_MOVIMIENTOS);
-    localStorage.removeItem(STORAGE_KEY_COSTOS);
-    localStorage.removeItem(STORAGE_KEY_SANIDAD);
+    localStorage.removeItem(tenantStorageKey(STORAGE_KEY_ANIMALES));
+    localStorage.removeItem(tenantStorageKey(STORAGE_KEY_PESADAS));
+    localStorage.removeItem(tenantStorageKey(STORAGE_KEY_MOVIMIENTOS));
+    localStorage.removeItem(tenantStorageKey(STORAGE_KEY_COSTOS));
+    localStorage.removeItem(tenantStorageKey(STORAGE_KEY_SANIDAD));
     // Se conservan los catálogos maestros de potreros y rodeos
   },
 
   // --- MAESTROS PARAMÉTRICOS ---
   getCategorias(): CategoriaGanadera[] {
-    const data = localStorage.getItem(STORAGE_KEY_CATEGORIAS);
+    const data = localStorage.getItem(tenantStorageKey(STORAGE_KEY_CATEGORIAS));
     if (data === null) {
-      localStorage.setItem(STORAGE_KEY_CATEGORIAS, JSON.stringify(DEFAULT_CATEGORIAS));
+      localStorage.setItem(tenantStorageKey(STORAGE_KEY_CATEGORIAS), JSON.stringify(DEFAULT_CATEGORIAS));
       return DEFAULT_CATEGORIAS;
     }
     return JSON.parse(data);
@@ -95,21 +110,21 @@ export const ganaderiaService = {
     } else {
       list.push(categoria);
     }
-    localStorage.setItem(STORAGE_KEY_CATEGORIAS, JSON.stringify(list));
+    localStorage.setItem(tenantStorageKey(STORAGE_KEY_CATEGORIAS), JSON.stringify(list));
     return list;
   },
 
   deleteCategoria(id: string): CategoriaGanadera[] {
     const list = this.getCategorias().filter(c => c.id !== id);
-    localStorage.setItem(STORAGE_KEY_CATEGORIAS, JSON.stringify(list));
+    localStorage.setItem(tenantStorageKey(STORAGE_KEY_CATEGORIAS), JSON.stringify(list));
     return list;
   },
 
   getRodeos(): Rodeo[] {
     try {
-      const data = localStorage.getItem(STORAGE_KEY_RODEOS);
+      const data = localStorage.getItem(tenantStorageKey(STORAGE_KEY_RODEOS));
       if (data === null) {
-        localStorage.setItem(STORAGE_KEY_RODEOS, JSON.stringify(DEFAULT_RODEOS));
+        localStorage.setItem(tenantStorageKey(STORAGE_KEY_RODEOS), JSON.stringify(DEFAULT_RODEOS));
         return DEFAULT_RODEOS;
       }
       const parsed = JSON.parse(data);
@@ -141,7 +156,7 @@ export const ganaderiaService = {
           return a;
         });
         if (changed) {
-          localStorage.setItem(STORAGE_KEY_ANIMALES, JSON.stringify(actualizados));
+          localStorage.setItem(tenantStorageKey(STORAGE_KEY_ANIMALES), JSON.stringify(actualizados));
         }
       } catch (e) {
         console.warn('Error sincronizando animales con rodeo actualizado:', e);
@@ -149,13 +164,13 @@ export const ganaderiaService = {
     } else {
       list.push(rodeo);
     }
-    localStorage.setItem(STORAGE_KEY_RODEOS, JSON.stringify(list));
+    localStorage.setItem(tenantStorageKey(STORAGE_KEY_RODEOS), JSON.stringify(list));
     return list;
   },
 
   deleteRodeo(id: string): Rodeo[] {
     const list = this.getRodeos().filter(r => r.id !== id);
-    localStorage.setItem(STORAGE_KEY_RODEOS, JSON.stringify(list));
+    localStorage.setItem(tenantStorageKey(STORAGE_KEY_RODEOS), JSON.stringify(list));
     // Desvincular rodeo de animales asociados
     try {
       const animales = this.getAnimales();
@@ -168,7 +183,7 @@ export const ganaderiaService = {
         return a;
       });
       if (changed) {
-        localStorage.setItem(STORAGE_KEY_ANIMALES, JSON.stringify(actualizados));
+        localStorage.setItem(tenantStorageKey(STORAGE_KEY_ANIMALES), JSON.stringify(actualizados));
       }
     } catch (e) {
       console.warn('Error desvinculando rodeo de animales:', e);
@@ -177,20 +192,20 @@ export const ganaderiaService = {
   },
 
   restablecerRodeosBase(): Rodeo[] {
-    localStorage.setItem(STORAGE_KEY_RODEOS, JSON.stringify(DEFAULT_RODEOS));
+    localStorage.setItem(tenantStorageKey(STORAGE_KEY_RODEOS), JSON.stringify(DEFAULT_RODEOS));
     return DEFAULT_RODEOS;
   },
 
   restablecerPotrerosBase(): PotreroGanadero[] {
-    localStorage.setItem(STORAGE_KEY_POTREROS, JSON.stringify(DEFAULT_POTREROS));
+    localStorage.setItem(tenantStorageKey(STORAGE_KEY_POTREROS), JSON.stringify(DEFAULT_POTREROS));
     return this.getPotreros();
   },
 
   getPotreros(): PotreroGanadero[] {
     try {
-      let data = localStorage.getItem(STORAGE_KEY_POTREROS);
+      let data = localStorage.getItem(tenantStorageKey(STORAGE_KEY_POTREROS));
       if (data === null) {
-        localStorage.setItem(STORAGE_KEY_POTREROS, JSON.stringify(DEFAULT_POTREROS));
+        localStorage.setItem(tenantStorageKey(STORAGE_KEY_POTREROS), JSON.stringify(DEFAULT_POTREROS));
         data = JSON.stringify(DEFAULT_POTREROS);
       }
       const parsed = data ? JSON.parse(data) : [];
@@ -224,7 +239,7 @@ export const ganaderiaService = {
   },
 
   savePotrero(potrero: PotreroGanadero): PotreroGanadero[] {
-    const data = localStorage.getItem(STORAGE_KEY_POTREROS);
+    const data = localStorage.getItem(tenantStorageKey(STORAGE_KEY_POTREROS));
     const list: PotreroGanadero[] = data ? JSON.parse(data) : [];
     const idx = list.findIndex(p => p.id === potrero.id);
     if (idx >= 0) {
@@ -241,7 +256,7 @@ export const ganaderiaService = {
           return r;
         });
         if (changedRodeos) {
-          localStorage.setItem(STORAGE_KEY_RODEOS, JSON.stringify(rodeosActualizados));
+          localStorage.setItem(tenantStorageKey(STORAGE_KEY_RODEOS), JSON.stringify(rodeosActualizados));
         }
 
         const animales = this.getAnimales();
@@ -254,7 +269,7 @@ export const ganaderiaService = {
           return a;
         });
         if (changedAnim) {
-          localStorage.setItem(STORAGE_KEY_ANIMALES, JSON.stringify(animActualizados));
+          localStorage.setItem(tenantStorageKey(STORAGE_KEY_ANIMALES), JSON.stringify(animActualizados));
         }
       } catch (e) {
         console.warn('Error sincronizando nombre de potrero en rodeos/animales:', e);
@@ -262,15 +277,15 @@ export const ganaderiaService = {
     } else {
       list.push(potrero);
     }
-    localStorage.setItem(STORAGE_KEY_POTREROS, JSON.stringify(list));
+    localStorage.setItem(tenantStorageKey(STORAGE_KEY_POTREROS), JSON.stringify(list));
     return this.getPotreros();
   },
 
   deletePotrero(id: string): PotreroGanadero[] {
-    const data = localStorage.getItem(STORAGE_KEY_POTREROS);
+    const data = localStorage.getItem(tenantStorageKey(STORAGE_KEY_POTREROS));
     let list: PotreroGanadero[] = data ? JSON.parse(data) : [];
     list = list.filter(p => p.id !== id);
-    localStorage.setItem(STORAGE_KEY_POTREROS, JSON.stringify(list));
+    localStorage.setItem(tenantStorageKey(STORAGE_KEY_POTREROS), JSON.stringify(list));
 
     // Desvincular de rodeos y animales
     try {
@@ -284,7 +299,7 @@ export const ganaderiaService = {
         return r;
       });
       if (changedRodeos) {
-        localStorage.setItem(STORAGE_KEY_RODEOS, JSON.stringify(rodeosActualizados));
+        localStorage.setItem(tenantStorageKey(STORAGE_KEY_RODEOS), JSON.stringify(rodeosActualizados));
       }
 
       const animales = this.getAnimales();
@@ -297,7 +312,7 @@ export const ganaderiaService = {
         return a;
       });
       if (changedAnim) {
-        localStorage.setItem(STORAGE_KEY_ANIMALES, JSON.stringify(animActualizados));
+        localStorage.setItem(tenantStorageKey(STORAGE_KEY_ANIMALES), JSON.stringify(animActualizados));
       }
     } catch (e) {
       console.warn('Error desvinculando potrero de rodeos/animales:', e);
@@ -307,9 +322,9 @@ export const ganaderiaService = {
   },
 
   getRazas(): RazaGanadera[] {
-    const data = localStorage.getItem(STORAGE_KEY_RAZAS);
+    const data = localStorage.getItem(tenantStorageKey(STORAGE_KEY_RAZAS));
     if (data === null) {
-      localStorage.setItem(STORAGE_KEY_RAZAS, JSON.stringify(DEFAULT_RAZAS));
+      localStorage.setItem(tenantStorageKey(STORAGE_KEY_RAZAS), JSON.stringify(DEFAULT_RAZAS));
       return DEFAULT_RAZAS;
     }
     return JSON.parse(data);
@@ -320,14 +335,14 @@ export const ganaderiaService = {
     const idx = list.findIndex(r => r.id === raza.id);
     if (idx >= 0) list[idx] = raza;
     else list.push(raza);
-    localStorage.setItem(STORAGE_KEY_RAZAS, JSON.stringify(list));
+    localStorage.setItem(tenantStorageKey(STORAGE_KEY_RAZAS), JSON.stringify(list));
     return list;
   },
 
   getFarmacos(): FarmacoVeterinario[] {
-    const data = localStorage.getItem(STORAGE_KEY_FARMACOS);
+    const data = localStorage.getItem(tenantStorageKey(STORAGE_KEY_FARMACOS));
     if (data === null) {
-      localStorage.setItem(STORAGE_KEY_FARMACOS, JSON.stringify(DEFAULT_FARMACOS));
+      localStorage.setItem(tenantStorageKey(STORAGE_KEY_FARMACOS), JSON.stringify(DEFAULT_FARMACOS));
       return DEFAULT_FARMACOS;
     }
     return JSON.parse(data);
@@ -338,19 +353,19 @@ export const ganaderiaService = {
     const idx = list.findIndex(f => f.id === farmaco.id);
     if (idx >= 0) list[idx] = farmaco;
     else list.push(farmaco);
-    localStorage.setItem(STORAGE_KEY_FARMACOS, JSON.stringify(list));
+    localStorage.setItem(tenantStorageKey(STORAGE_KEY_FARMACOS), JSON.stringify(list));
     return list;
   },
 
   deleteFarmaco(id: string): FarmacoVeterinario[] {
     const list = this.getFarmacos().filter(f => f.id !== id);
-    localStorage.setItem(STORAGE_KEY_FARMACOS, JSON.stringify(list));
+    localStorage.setItem(tenantStorageKey(STORAGE_KEY_FARMACOS), JSON.stringify(list));
     return list;
   },
 
   // --- ANIMALES & TRAZABILIDAD (100% LIMPIO, CERO MOCK) ---
   getAnimales(): Animal[] {
-    const data = localStorage.getItem(STORAGE_KEY_ANIMALES);
+    const data = localStorage.getItem(tenantStorageKey(STORAGE_KEY_ANIMALES));
     if (!data) {
       return [];
     }
@@ -391,30 +406,30 @@ export const ganaderiaService = {
     } else {
       list.push(enriched);
     }
-    localStorage.setItem(STORAGE_KEY_ANIMALES, JSON.stringify(list));
+    localStorage.setItem(tenantStorageKey(STORAGE_KEY_ANIMALES), JSON.stringify(list));
     return list;
   },
 
   deleteAnimal(id: string): Animal[] {
     const list = this.getAnimales().filter(a => a.id !== id);
-    localStorage.setItem(STORAGE_KEY_ANIMALES, JSON.stringify(list));
+    localStorage.setItem(tenantStorageKey(STORAGE_KEY_ANIMALES), JSON.stringify(list));
     return list;
   },
 
   // --- MOVIMIENTOS ÁGILES (FN-3.3) ---
   getMovimientos(): MovimientoHacienda[] {
-    const data = localStorage.getItem(STORAGE_KEY_MOVIMIENTOS);
+    const data = localStorage.getItem(tenantStorageKey(STORAGE_KEY_MOVIMIENTOS));
     return data ? JSON.parse(data) : [];
   },
 
   deleteMovimiento(id: string): MovimientoHacienda[] {
     const list = this.getMovimientos().filter(m => m.id !== id);
-    localStorage.setItem(STORAGE_KEY_MOVIMIENTOS, JSON.stringify(list));
+    localStorage.setItem(tenantStorageKey(STORAGE_KEY_MOVIMIENTOS), JSON.stringify(list));
     return list;
   },
 
   limpiarMovimientos(): void {
-    localStorage.removeItem(STORAGE_KEY_MOVIMIENTOS);
+    localStorage.removeItem(tenantStorageKey(STORAGE_KEY_MOVIMIENTOS));
   },
 
   registrarMovimiento(mov: Omit<MovimientoHacienda, 'id' | 'fecha'>): MovimientoHacienda {
@@ -436,7 +451,7 @@ export const ganaderiaService = {
     };
 
     list.unshift(nuevo);
-    localStorage.setItem(STORAGE_KEY_MOVIMIENTOS, JSON.stringify(list));
+    localStorage.setItem(tenantStorageKey(STORAGE_KEY_MOVIMIENTOS), JSON.stringify(list));
 
     // Actualizar potrero en el rodeo
     const rodeosActuales = this.getRodeos();
@@ -444,7 +459,7 @@ export const ganaderiaService = {
     if (rodeoIdx >= 0) {
       rodeosActuales[rodeoIdx].potrero_id = mov.potrero_destino_id;
       rodeosActuales[rodeoIdx].potrero_nombre = dest ? dest.nombre : undefined;
-      localStorage.setItem(STORAGE_KEY_RODEOS, JSON.stringify(rodeosActuales));
+      localStorage.setItem(tenantStorageKey(STORAGE_KEY_RODEOS), JSON.stringify(rodeosActuales));
     }
 
     // Actualizar potrero de los animales del rodeo
@@ -459,7 +474,7 @@ export const ganaderiaService = {
       }
       return a;
     });
-    localStorage.setItem(STORAGE_KEY_ANIMALES, JSON.stringify(actualizados));
+    localStorage.setItem(tenantStorageKey(STORAGE_KEY_ANIMALES), JSON.stringify(actualizados));
 
     return nuevo;
   },
@@ -480,15 +495,15 @@ export const ganaderiaService = {
       { id: 'demo-rod-4', tenant_id: 'default', nombre: 'Terneros', finalidad: 'Recría', color_identificador: '#D9A441', potrero_id: 'demo-pot-4', potrero_nombre: 'La Loma', observaciones: '26 cab. - 208 kg prom.', activo: true },
     ];
 
-    localStorage.setItem(STORAGE_KEY_POTREROS, JSON.stringify(demoPotreros));
-    localStorage.setItem(STORAGE_KEY_RODEOS, JSON.stringify(demoRodeos));
+    localStorage.setItem(tenantStorageKey(STORAGE_KEY_POTREROS), JSON.stringify(demoPotreros));
+    localStorage.setItem(tenantStorageKey(STORAGE_KEY_RODEOS), JSON.stringify(demoRodeos));
 
     return { potreros: demoPotreros, rodeos: demoRodeos };
   },
 
   // --- PESADAS & GANANCIA DIARIA DE PESO (GDP) (FN-3.6) ---
   getPesadas(): PesadaAnimal[] {
-    const data = localStorage.getItem(STORAGE_KEY_PESADAS);
+    const data = localStorage.getItem(tenantStorageKey(STORAGE_KEY_PESADAS));
     if (!data) return [];
     try {
       const parsed = JSON.parse(data);
@@ -556,7 +571,7 @@ export const ganaderiaService = {
     };
 
     pesadas.unshift(nuevaPesada);
-    localStorage.setItem(STORAGE_KEY_PESADAS, JSON.stringify(pesadas));
+    localStorage.setItem(tenantStorageKey(STORAGE_KEY_PESADAS), JSON.stringify(pesadas));
 
     // Actualizar animal
     animal.peso_actual_kg = item.peso_kg;
@@ -705,18 +720,18 @@ export const ganaderiaService = {
 
   // --- PLAN SANITARIO & REFUERZOS (FN-3.8) ---
   getEventosSanitarios(): EventoSanitario[] {
-    const data = localStorage.getItem(STORAGE_KEY_SANIDAD);
+    const data = localStorage.getItem(tenantStorageKey(STORAGE_KEY_SANIDAD));
     return data ? JSON.parse(data) : [];
   },
 
   deleteEventoSanitario(id: string): EventoSanitario[] {
     const list = this.getEventosSanitarios().filter(e => e.id !== id);
-    localStorage.setItem(STORAGE_KEY_SANIDAD, JSON.stringify(list));
+    localStorage.setItem(tenantStorageKey(STORAGE_KEY_SANIDAD), JSON.stringify(list));
     return list;
   },
 
   limpiarEventosSanitarios(): void {
-    localStorage.removeItem(STORAGE_KEY_SANIDAD);
+    localStorage.removeItem(tenantStorageKey(STORAGE_KEY_SANIDAD));
   },
 
   registrarEventoSanitario(evento: Omit<EventoSanitario, 'id'>): EventoSanitario {
@@ -739,13 +754,13 @@ export const ganaderiaService = {
     };
 
     list.unshift(nuevo);
-    localStorage.setItem(STORAGE_KEY_SANIDAD, JSON.stringify(list));
+    localStorage.setItem(tenantStorageKey(STORAGE_KEY_SANIDAD), JSON.stringify(list));
     return nuevo;
   },
 
   // --- COSTOS GANADEROS (FN-3.9) - CERO MOCK ---
   getCostos(): CostoGanadero[] {
-    const data = localStorage.getItem(STORAGE_KEY_COSTOS);
+    const data = localStorage.getItem(tenantStorageKey(STORAGE_KEY_COSTOS));
     if (!data) return [];
     return JSON.parse(data);
   },
@@ -764,13 +779,13 @@ export const ganaderiaService = {
     if (idx >= 0) list[idx] = enriched;
     else list.unshift(enriched);
 
-    localStorage.setItem(STORAGE_KEY_COSTOS, JSON.stringify(list));
+    localStorage.setItem(tenantStorageKey(STORAGE_KEY_COSTOS), JSON.stringify(list));
     return list;
   },
 
   deleteCosto(id: string): CostoGanadero[] {
     const list = this.getCostos().filter(c => c.id !== id);
-    localStorage.setItem(STORAGE_KEY_COSTOS, JSON.stringify(list));
+    localStorage.setItem(tenantStorageKey(STORAGE_KEY_COSTOS), JSON.stringify(list));
     return list;
   }
 };

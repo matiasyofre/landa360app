@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { tenantService } from '../../services/tenantRbacService';
+import { agricolaService } from '../../services/agricolaService';
 import { 
   Building2, 
   MapPin, 
@@ -53,23 +54,56 @@ export function OnboardingWizard({ onComplete }: OnboardingProps) {
 
     const { data, error } = await tenantService.crearTenant(input);
 
-    if (error || !data) {
+    let tenantCreado = data;
+    if (error || !tenantCreado) {
       const fallbackId = (typeof crypto !== 'undefined' && crypto.randomUUID)
         ? crypto.randomUUID()
         : '00000000-0000-4000-8000-000000000001';
-      const fallbackTenant = {
+      tenantCreado = {
         id: fallbackId,
         cuit: input.cuit,
         razonSocial: input.razonSocial,
         nombreFantasia: input.nombreFantasia,
+        localidad: input.localidad,
         activo: true,
         createdAt: new Date().toISOString(),
         hectareasTotales: input.hectareasTotales,
         perfilProductivo: input.perfilProductivo
       };
-      setTenant(fallbackTenant);
-    } else {
-      setTenant(data);
+    }
+
+    setTenant(tenantCreado);
+
+    // FN-1.6 (Paso 3): Persistir efectivamente el primer lote configurado en el Catastro Agrícola (M2)
+    const haInicial = Number(haLote1);
+    if (nombreLote1.trim() && haInicial > 0) {
+      try {
+        const [campanas, cultivos] = await Promise.all([
+          agricolaService.obtenerCampanas(tenantCreado.id),
+          agricolaService.obtenerCultivos(tenantCreado.id)
+        ]);
+        const campanaActiva = campanas.find((c) => c.activa) || campanas[0];
+        const cultivoNorm = cultivoLote1.trim().toLowerCase();
+        const cultivoMatch = cultivos.find(
+          (c) =>
+            c.nombre.toLowerCase().includes(cultivoNorm) ||
+            cultivoNorm.includes(c.nombre.toLowerCase())
+        );
+
+        if (campanaActiva) {
+          await agricolaService.guardarLote(tenantCreado.id, {
+            campanaId: campanaActiva.id,
+            cultivoId: cultivoMatch?.id,
+            nombre: nombreLote1.trim(),
+            superficieHa: haInicial,
+            aptitud: perfil === 'ganadero' ? 'ganadero' : perfil === 'mixto' ? 'mixto' : 'agricola',
+            colorHex: cultivoMatch?.colorHex || '#83A653',
+            notas: cultivoLote1.trim() ? `Creado en Onboarding (Cultivo: ${cultivoLote1.trim()})` : 'Creado en Onboarding'
+          });
+        }
+      } catch (errLote) {
+        console.warn('No se pudo crear el primer lote de onboarding (no bloqueante):', errLote);
+      }
     }
 
     setIsSubmitting(false);

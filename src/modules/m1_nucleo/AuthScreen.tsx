@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 
 interface AuthScreenProps {
-  onAuthSuccess: (user: { id: string; email: string; nombreCompleto: string }) => void;
+  onAuthSuccess: (user: { id: string; email: string; nombreCompleto: string }, initialRolId?: string) => void;
 }
 
 export function AuthScreen({ onAuthSuccess }: AuthScreenProps) {
@@ -107,12 +107,34 @@ export function AuthScreen({ onAuthSuccess }: AuthScreenProps) {
     }
   };
 
-  const handleDemoLogin = (rolNombre: string, emailDemo: string) => {
+  const handlePasswordReset = async () => {
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    if (!email.trim()) {
+      setErrorMessage('Ingresá tu correo electrónico arriba para enviarte el enlace de recuperación.');
+      return;
+    }
+    setIsLoading(true);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: window.location.origin
+      });
+      if (error) throw error;
+      setSuccessMessage(`Enviamos un enlace de recuperación a ${email.trim()}. Revisá tu bandeja de entrada.`);
+    } catch (err: unknown) {
+      const error = err as Error;
+      setErrorMessage(error.message || 'No se pudo enviar el correo de recuperación.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleDemoLogin = (rolNombre: string, emailDemo: string, rolIdDemo: string) => {
     onAuthSuccess({
       id: `usr_demo_${rolNombre.toLowerCase().replace(/[^a-z]/g, '')}`,
       email: emailDemo,
       nombreCompleto: `${rolNombre} Landa360`
-    });
+    }, rolIdDemo);
   };
 
   return (
@@ -210,9 +232,14 @@ export function AuthScreen({ onAuthSuccess }: AuthScreenProps) {
               <div className="flex items-center justify-between">
                 <label className="text-xs font-medium text-campo-texto">Contraseña *</label>
                 {isLogin && (
-                  <span className="text-[11px] text-campo-oliva hover:underline cursor-pointer">
+                  <button
+                    type="button"
+                    onClick={handlePasswordReset}
+                    disabled={isLoading}
+                    className="text-[11px] text-campo-oliva hover:underline cursor-pointer disabled:opacity-50"
+                  >
                     ¿Olvidaste tu clave?
-                  </span>
+                  </button>
                 )}
               </div>
               <div className="relative">
@@ -273,7 +300,7 @@ export function AuthScreen({ onAuthSuccess }: AuthScreenProps) {
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
-              onClick={() => handleDemoLogin('Dueño / Administrador', 'dueno@landa360.com')}
+              onClick={() => handleDemoLogin('Dueño / Administrador', 'dueno@landa360.com', 'rol_dueno')}
               className="p-2.5 rounded-xl bg-campo-blanco hover:bg-campo-arena border border-campo-borde text-left transition-colors"
             >
               <span className="text-[11px] font-bold text-campo-texto block">Dueño</span>
@@ -282,7 +309,7 @@ export function AuthScreen({ onAuthSuccess }: AuthScreenProps) {
 
             <button
               type="button"
-              onClick={() => handleDemoLogin('Capataz a Campo', 'capataz@landa360.com')}
+              onClick={() => handleDemoLogin('Capataz a Campo', 'capataz@landa360.com', 'rol_capataz')}
               className="p-2.5 rounded-xl bg-campo-blanco hover:bg-campo-arena border border-campo-borde text-left transition-colors"
             >
               <span className="text-[11px] font-bold text-campo-texto block">Capataz</span>

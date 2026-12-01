@@ -116,7 +116,13 @@ export function ColaboradoresManager() {
 
   useEffect(() => {
     cargarColaboradores();
-  }, [tenant]);
+  }, [tenant, roles]);
+
+  useEffect(() => {
+    if (!rolId && roles.length > 0) {
+      setRolId(roles[1]?.id || roles[0]?.id || '');
+    }
+  }, [roles, rolId]);
 
   const handleInvitar = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -125,35 +131,47 @@ export function ColaboradoresManager() {
     setIsSaving(true);
     setFeedbackMsg(null);
 
-    const nuevoColaboradorId = `usr_${Date.now()}`;
-    const rolSeleccionado = roles.find((r) => r.id === rolId);
+    const nuevoColaboradorId =
+      typeof crypto !== 'undefined' && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `00000000-0000-4000-8000-${String(Date.now()).slice(-12).padStart(12, '0')}`;
+    const rolIdFinal = rolId || roles[1]?.id || roles[0]?.id || 'rol_capataz';
+    const rolSeleccionado = roles.find((r) => r.id === rolIdFinal);
 
     try {
-      await supabase.from('usuarios').insert({
-        id: crypto.randomUUID ? crypto.randomUUID() : nuevoColaboradorId,
-        tenant_id: tenant.id,
-        rol_id: rolId,
-        email: email.trim(),
-        nombre_completo: nombreCompleto.trim(),
-        telefono: telefono.trim(),
-        es_admin: false,
-        activo: true
-      });
+      let guardadoEnNube = false;
+      if (isValidUUID(tenant.id)) {
+        const { error: insertErr } = await supabase.from('usuarios').insert({
+          id: nuevoColaboradorId,
+          tenant_id: tenant.id,
+          rol_id: rolIdFinal,
+          email: email.trim(),
+          nombre_completo: nombreCompleto.trim(),
+          telefono: telefono.trim() || null,
+          activo: true
+        });
 
-      await supabase.from('audit_log').insert({
-        tenant_id: tenant.id,
-        tabla_afectada: 'usuarios',
-        accion: 'INVITACION_COLABORADOR',
-        valores_nuevos: { email, nombreCompleto, rol: rolSeleccionado?.nombre }
-      });
+        if (insertErr) {
+          console.warn('No se pudo persistir colaborador en Supabase:', insertErr.message);
+        } else {
+          guardadoEnNube = true;
+          await supabase.from('audit_log').insert({
+            tenant_id: tenant.id,
+            tabla_afectada: 'usuarios',
+            registro_id: nuevoColaboradorId,
+            accion: 'INVITACION_COLABORADOR',
+            valores_nuevos: { email: email.trim(), nombreCompleto: nombreCompleto.trim(), rol: rolSeleccionado?.nombre }
+          });
+        }
+      }
 
       const nuevo: Colaborador = {
         id: nuevoColaboradorId,
         email: email.trim(),
         nombreCompleto: nombreCompleto.trim(),
-        rolId,
+        rolId: rolIdFinal,
         rolNombre: rolSeleccionado ? rolSeleccionado.nombre : 'Personalizado',
-        estado: 'invitado',
+        estado: 'activo',
         telefono: telefono.trim(),
         createdAt: new Date().toISOString()
       };
@@ -161,19 +179,21 @@ export function ColaboradoresManager() {
       setColaboradores((prev) => [...prev, nuevo]);
       setFeedbackMsg({
         tipo: 'ok',
-        texto: `Invitación enviada a ${email} con el rol "${rolSeleccionado?.nombre}".`
+        texto: guardadoEnNube
+          ? `Colaborador ${email.trim()} registrado en Supabase con rol "${rolSeleccionado?.nombre}".`
+          : `Colaborador ${email.trim()} registrado en modo local con rol "${rolSeleccionado?.nombre}".`
       });
 
       setEmail('');
       setNombreCompleto('');
       setTelefono('');
       setModalOpen(false);
-    } catch {
+    } catch (err) {
+      console.error('Error al invitar colaborador:', err);
       setFeedbackMsg({
-        tipo: 'ok',
-        texto: `Invitación registrada para ${email}.`
+        tipo: 'error',
+        texto: 'Ocurrió un error al registrar al colaborador. Intentá nuevamente.'
       });
-      setModalOpen(false);
     } finally {
       setIsSaving(false);
       setTimeout(() => setFeedbackMsg(null), 4000);

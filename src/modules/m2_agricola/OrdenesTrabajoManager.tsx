@@ -55,6 +55,9 @@ export const OrdenesTrabajoManager: React.FC = () => {
   // Formulario Cierre
   const [superficieReal, setSuperficieReal] = useState<number>(0);
   const [fechaCierre, setFechaCierre] = useState(new Date().toISOString().split('T')[0]);
+  const [insumosCierre, setInsumosCierre] = useState<
+    { id?: string; productoNombre: string; cantidadReal: number; unidad: string }[]
+  >([]);
 
   useEffect(() => {
     cargarDatos();
@@ -118,8 +121,8 @@ export const OrdenesTrabajoManager: React.FC = () => {
         fechaEmision: new Date().toISOString().split('T')[0],
         estado: 'pendiente',
         superficieTotalHa: superficieTotalSeleccionada,
-        tarifaContratistaUsdHa: tarifaContratista,
-        costoTotalEstimadoUsd: costoTotalEstimado,
+        tarifaContratistaUsdHa: puedeVerPrecios ? tarifaContratista : 0,
+        costoTotalEstimadoUsd: puedeVerPrecios ? costoTotalEstimado : 0,
         observaciones,
         lotes: lotesParaOT,
         insumos: insumosCalculados
@@ -139,6 +142,14 @@ export const OrdenesTrabajoManager: React.FC = () => {
     setOtSeleccionada(ot);
     setSuperficieReal(ot.superficieTotalHa);
     setFechaCierre(new Date().toISOString().split('T')[0]);
+    setInsumosCierre(
+      (ot.insumos || []).map((ins) => ({
+        id: ins.id,
+        productoNombre: ins.productoNombre,
+        cantidadReal: Number(ins.cantidadTotalCalculada) || 0,
+        unidad: (ins.unidad || 'lt/ha').split('/')[0]
+      }))
+    );
     setModalCierreOpen(true);
   };
 
@@ -147,10 +158,18 @@ export const OrdenesTrabajoManager: React.FC = () => {
     try {
       await agricolaService.cerrarLaborOT(tenantId, otSeleccionada.id, {
         superficieRealHa: superficieReal,
-        fechaCierre
+        fechaCierre,
+        insumosConsumidos: insumosCierre
+          .filter((i) => i.cantidadReal > 0 && i.productoNombre.trim())
+          .map((i) => ({
+            id: i.id,
+            productoNombre: i.productoNombre,
+            cantidadReal: Number(i.cantidadReal)
+          }))
       });
       setModalCierreOpen(false);
       setOtSeleccionada(null);
+      setInsumosCierre([]);
       await cargarDatos();
     } catch (err) {
       console.error('Error al cerrar labor:', err);
@@ -545,29 +564,31 @@ export const OrdenesTrabajoManager: React.FC = () => {
                 </div>
               </div>
 
-              {/* Tarifa Contratista */}
-              <div className="grid grid-cols-2 gap-3 pt-2 border-t border-campo-borde">
-                <div>
-                  <label className="block text-xs font-semibold text-campo-texto mb-1">
-                    Tarifa Contratista (USD/ha)
-                  </label>
-                  <input
-                    type="number"
-                    step="0.5"
-                    value={tarifaContratista}
-                    onChange={(e) => setTarifaContratista(parseFloat(e.target.value) || 0)}
-                    className="w-full px-3 py-2 text-xs bg-campo-blanco border border-campo-borde rounded-lg text-campo-texto font-mono focus:outline-none focus:border-campo-verde"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-campo-texto mb-1">
-                    Costo Total Estimado (USD)
-                  </label>
-                  <div className="px-3 py-2 text-xs bg-campo-arena/60 border border-campo-borde rounded-lg text-campo-texto font-mono font-bold">
-                    ${costoTotalEstimado.toLocaleString()} USD
+              {/* Tarifa Contratista (FN-1.3: Oculto a roles sin permiso financiero) */}
+              {puedeVerPrecios && (
+                <div className="grid grid-cols-2 gap-3 pt-2 border-t border-campo-borde">
+                  <div>
+                    <label className="block text-xs font-semibold text-campo-texto mb-1">
+                      Tarifa Contratista (USD/ha)
+                    </label>
+                    <input
+                      type="number"
+                      step="0.5"
+                      value={tarifaContratista}
+                      onChange={(e) => setTarifaContratista(parseFloat(e.target.value) || 0)}
+                      className="w-full px-3 py-2 text-xs bg-campo-blanco border border-campo-borde rounded-lg text-campo-texto font-mono focus:outline-none focus:border-campo-verde"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-campo-texto mb-1">
+                      Costo Total Estimado (USD)
+                    </label>
+                    <div className="px-3 py-2 text-xs bg-campo-arena/60 border border-campo-borde rounded-lg text-campo-texto font-mono font-bold">
+                      ${costoTotalEstimado.toLocaleString()} USD
+                    </div>
                   </div>
                 </div>
-              </div>
+              )}
 
               {/* Observaciones */}
               <div>
@@ -647,9 +668,37 @@ export const OrdenesTrabajoManager: React.FC = () => {
                 />
               </div>
 
+              {insumosCierre.length > 0 && (
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-semibold text-campo-texto">
+                    Insumos Reales Consumidos (se descontarán del Galpón M4)
+                  </label>
+                  <div className="space-y-1.5 max-h-36 overflow-y-auto p-2 bg-campo-blanco border border-campo-borde rounded-xl">
+                    {insumosCierre.map((ins, idx) => (
+                      <div key={idx} className="flex items-center justify-between gap-2 text-xs">
+                        <span className="truncate font-medium text-campo-texto flex-1">{ins.productoNombre}</span>
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.1"
+                          value={ins.cantidadReal}
+                          onChange={(e) => {
+                            const next = [...insumosCierre];
+                            next[idx] = { ...next[idx], cantidadReal: parseFloat(e.target.value) || 0 };
+                            setInsumosCierre(next);
+                          }}
+                          className="w-24 px-2 py-1 text-right font-mono bg-campo-card border border-campo-borde rounded-lg text-xs text-campo-texto focus:outline-none focus:border-campo-verde"
+                        />
+                        <span className="font-mono text-[11px] text-campo-muted w-10">{ins.unidad}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div className="p-3 bg-campo-verde/10 border border-campo-verde/30 rounded-xl text-xs text-campo-bosque">
                 <CheckCircle className="w-4 h-4 text-campo-verde inline mr-1.5" />
-                Al confirmar el cierre, los insumos prescriptos se descontarán automáticamente del inventario y el costo quedará asentado.
+                Al confirmar el cierre, los insumos consumidos se descontarán automáticamente del inventario de Galpón (M4) y se liberará el stock comprometido.
               </div>
 
               <div className="pt-3 flex justify-end gap-2 border-t border-campo-borde">
