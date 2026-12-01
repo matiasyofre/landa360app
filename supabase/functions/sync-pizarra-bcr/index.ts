@@ -104,32 +104,57 @@ function parsearHtmlCAC(html: string, tcOficial: number): CotizacionExtraida[] {
   ];
 
   for (const cfg of cultivosConfig) {
-    // Estrategia 1: buscar bloque específico .board-{slug} o heading del cultivo
-    const matchStart = cleanHtml.search(cfg.regexNombre);
-    if (matchStart === -1) continue;
+    // Estrategia 1: priorizar el bloque específico .board-{slug} (evita falsos positivos en menús/headers)
+    const candidatosIndices: number[] = [];
+    const boardRegex = new RegExp(`board-${cfg.slug}\\b`, 'gi');
+    for (const m of cleanHtml.matchAll(boardRegex)) {
+      if (m.index !== undefined) candidatosIndices.push(m.index);
+    }
+    // Estrategia 2: recorrer TODAS las apariciones del nombre del cultivo hasta hallar una con precio
+    const globalNombre = new RegExp(cfg.regexNombre.source, 'gi');
+    for (const m of cleanHtml.matchAll(globalNombre)) {
+      if (m.index !== undefined) candidatosIndices.push(m.index);
+    }
 
-    // Tomar una ventana de 1800 caracteres posteriores al bloque del cultivo
-    const ventana = cleanHtml.slice(matchStart, matchStart + 1800);
-    const textoPlano = ventana.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-
-    // Detectar precio en pesos argentinos ($ 250.000 o $ 345.000,00)
-    const priceMatches = [...textoPlano.matchAll(/\$\s*([\d]{2,3}(?:\.\d{3})+(?:,\d{1,2})?)/g)];
     let precioArs = 0;
+    let variacion = 0;
 
-    for (const pm of priceMatches) {
-      const val = parseNumeroAR(pm[1]);
-      // Rango razonable para precio pizarra ARS/tn (evita tomar montos irrelevantes)
-      if (val >= 50000 && val <= 5000000) {
-        precioArs = val;
+    for (const startIdx of candidatosIndices) {
+      // Tomar ventana acotada al bloque de la tarjeta (1200 chars)
+      const ventana = cleanHtml.slice(startIdx, startIdx + 1200);
+      const textoPlano = ventana.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+
+      // Detectar precio en pesos argentinos ($ 250.000 o $ 575.000,00)
+      const priceMatches = [...textoPlano.matchAll(/\$\s*([\d]{2,3}(?:\.\d{3})+(?:,\d{1,2})?)/g)];
+      for (const pm of priceMatches) {
+        const val = parseNumeroAR(pm[1]);
+        if (val >= 50000 && val <= 5000000) {
+          precioArs = val;
+          break;
+        }
+      }
+
+      if (precioArs > 0) {
+        // Buscar variación porcentual (ej: +1,20% o -0.45%)
+        const varMatch = textoPlano.match(/([+-]?\d{1,2}[.,]\d{1,2})\s*%/);
+        if (varMatch) {
+          variacion = parseNumeroAR(varMatch[1]);
+        } else {
+          // Si CAC publica variación en pesos (ej: +$ 2.500 o - 1.500), convertir a %
+          const deltaMatch = textoPlano.match(/([+-])\s*\$?\s*([\d]{1,3}(?:\.\d{3})*(?:,\d{1,2})?)/);
+          if (deltaMatch) {
+            const signo = deltaMatch[1] === '-' ? -1 : 1;
+            const deltaArs = parseNumeroAR(deltaMatch[2]);
+            if (deltaArs > 0 && deltaArs < precioArs * 0.25) {
+              variacion = (signo * deltaArs * 100) / (precioArs - signo * deltaArs);
+            }
+          }
+        }
         break;
       }
     }
 
     if (precioArs <= 0) continue;
-
-    // Buscar variación porcentual en la misma ventana (ej: +1,20% o -0.45%)
-    const varMatch = textoPlano.match(/([+-]?\d{1,2}[.,]\d{1,2})\s*%/);
-    const variacion = varMatch ? parseNumeroAR(varMatch[1]) : 0;
 
     const precioUsd = tcOficial > 0 ? Number((precioArs / tcOficial).toFixed(2)) : 0;
 
