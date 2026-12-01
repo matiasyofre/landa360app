@@ -37,7 +37,8 @@ const DEFAULT_PIZARRA_BCR: Omit<CotizacionPizarra, 'id' | 'tenantId' | 'fechaCot
 ];
 
 export interface TipoCambioResumen {
-  oficialBna: number;
+  bnaDivisaComprador: number; // TC oficial usado por la Pizarra BCR Rosario
+  oficialBna: number;         // Dólar Oficial Minorista Venta
   mayorista: number;
   mepBolsa: number;
   enVivo: boolean;
@@ -46,9 +47,10 @@ export interface TipoCambioResumen {
 }
 
 const DEFAULT_TC: TipoCambioResumen = {
-  oficialBna: 1200,
-  mayorista: 1180,
-  mepBolsa: 1250,
+  bnaDivisaComprador: 1596,
+  oficialBna: 1630,
+  mayorista: 1610,
+  mepBolsa: 1668,
   enVivo: false,
   fuente: 'Referencia local (offline)',
   fechaActualizacion: new Date().toISOString(),
@@ -346,6 +348,14 @@ export const stockService = {
 
   async obtenerTipoCambioEnVivo(tenantId: string): Promise<TipoCambioResumen> {
     const storageKey = keyFor('tipo_cambio', tenantId);
+    let cachedBnaDivisa: number | undefined;
+    try {
+      const prev = localStorage.getItem(storageKey);
+      if (prev) {
+        const parsedPrev = JSON.parse(prev);
+        if (parsedPrev?.bnaDivisaComprador) cachedBnaDivisa = Number(parsedPrev.bnaDivisaComprador);
+      }
+    } catch {}
     try {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 5000);
@@ -360,6 +370,9 @@ export const stockService = {
         const bolsa = data.find((d) => d.casa === 'bolsa');
 
         const resumen: TipoCambioResumen = {
+          bnaDivisaComprador: Number(
+            cachedBnaDivisa || mayorista?.compra || mayorista?.venta || oficial?.compra || DEFAULT_TC.bnaDivisaComprador
+          ),
           oficialBna: Number(oficial?.venta || oficial?.compra || DEFAULT_TC.oficialBna),
           mayorista: Number(mayorista?.venta || mayorista?.compra || oficial?.compra || DEFAULT_TC.mayorista),
           mepBolsa: Number(bolsa?.venta || bolsa?.compra || DEFAULT_TC.mepBolsa),
@@ -478,7 +491,7 @@ export const stockService = {
           tipoCambio = fnData.tipoCambio as TipoCambioResumen;
           localStorage.setItem(keyFor('tipo_cambio', tenantId), JSON.stringify(tipoCambio));
         }
-        const tcOficial = tipoCambio?.oficialBna || 1200;
+        const tcOficial = tipoCambio?.bnaDivisaComprador || tipoCambio?.oficialBna || 1596;
 
         actualizada = lista.map((c) => {
           const match = fnData.cotizaciones.find((x: any) => x.cultivo === c.cultivo);
@@ -499,7 +512,7 @@ export const stockService = {
         });
 
         pizarraEnVivo = true;
-        mensaje = `Sincronizado en vivo vía Edge Function (${fnData.fuente}) y Dólar Oficial $${tcOficial.toLocaleString('es-AR')}.`;
+        mensaje = `Sincronizado en vivo vía Edge Function (${fnData.fuente}) • TC BNA Divisas BCR $${tcOficial.toLocaleString('es-AR')}.`;
         localStorage.setItem(keyFor('pizarra', tenantId), JSON.stringify(actualizada));
         return {
           pizarra: actualizada,

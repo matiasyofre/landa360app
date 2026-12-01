@@ -25,6 +25,7 @@ interface CotizacionExtraida {
 }
 
 interface TipoCambioLive {
+  bnaDivisaComprador: number;
   oficialBna: number;
   mayorista: number;
   mepBolsa: number;
@@ -46,6 +47,19 @@ function parseNumeroAR(raw: string): number {
 }
 
 /**
+ * Parsea un número en formato decimal inglés (usado por CAC en los US$ ej: "360.28")
+ */
+function parseNumeroUSD(raw: string): number {
+  const cleaned = raw.replace(/[^\d.,-]/g, '');
+  // Si tiene coma decimal y no punto (ej: 360,28) o ambos (1.234,56)
+  if (cleaned.includes(',') && (!cleaned.includes('.') || cleaned.lastIndexOf(',') > cleaned.lastIndexOf('.'))) {
+    return parseNumeroAR(cleaned);
+  }
+  const num = parseFloat(cleaned.replace(/,/g, ''));
+  return Number.isFinite(num) ? num : 0;
+}
+
+/**
  * Obtiene cotizaciones de Dólar Oficial BNA, Mayorista y MEP desde DolarAPI
  */
 async function fetchTipoCambio(): Promise<TipoCambioLive> {
@@ -60,7 +74,9 @@ async function fetchTipoCambio(): Promise<TipoCambioLive> {
       const mayorista = data.find((d) => d.casa === 'mayorista');
       const bolsa = data.find((d) => d.casa === 'bolsa');
 
+      const mayoristaCompra = Number(mayorista?.compra || mayorista?.venta || oficial?.compra || 1200);
       return {
+        bnaDivisaComprador: mayoristaCompra,
         oficialBna: Number(oficial?.venta || oficial?.compra || 1200),
         mayorista: Number(mayorista?.venta || mayorista?.compra || oficial?.compra || 1180),
         mepBolsa: Number(bolsa?.venta || bolsa?.compra || 1250),
@@ -74,6 +90,7 @@ async function fetchTipoCambio(): Promise<TipoCambioLive> {
   }
 
   return {
+    bnaDivisaComprador: 1200,
     oficialBna: 1200,
     mayorista: 1180,
     mepBolsa: 1250,
@@ -84,16 +101,39 @@ async function fetchTipoCambio(): Promise<TipoCambioLive> {
 }
 
 /**
- * Extrae cotizaciones en ARS/tn desde el HTML oficial de cac.bcr.com.ar/es/precios-de-pizarra
+ * Extrae cotizaciones EXACTAS (ARS/tn, US$/tn y TC BNA Divisas Comprador) desde cac.bcr.com.ar
  */
-function parsearHtmlCAC(html: string, tcOficial: number): CotizacionExtraida[] {
+function parsearHtmlCAC(
+  html: string,
+  tcFallback: number
+): { cotizaciones: CotizacionExtraida[]; tcBnaDivisaBcr: number | null; fechaPizarra: string | null } {
   const resultados: CotizacionExtraida[] = [];
   const now = new Date().toISOString();
 
-  // Limpiar scripts/styles y colapsar espacios para matching resiliente
   const cleanHtml = html
     .replace(/<script[\s\S]*?<\/script>/gi, ' ')
     .replace(/<style[\s\S]*?<\/style>/gi, ' ');
+  const fullPlainText = cleanHtml.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+
+  // 1. Extraer TC BNA Divisas Comprador oficial publicado en la misma pizarra (ej: "$ 1.596,00")
+  let tcBnaDivisaBcr: number | null = null;
+  const tcMatch = fullPlainText.match(/TC\s+BNA\s+Divisas[^$]{0,50}\$\s*([\d]{1,2}\.\d{3}(?:,\d{1,2})?)/i);
+  if (tcMatch) {
+    const parsedTc = parseNumeroAR(tcMatch[1]);
+    if (parsedTc >= 500 && parsedTc <= 20000) {
+      tcBnaDivisaBcr = parsedTc;
+    }
+  }
+
+  // 2. Extraer fecha oficial de la pizarra (ej: "Precios Pizarra del día 27/11/2026")
+  let fechaPizarra: string | null = null;
+  const fechaMatch = fullPlainText.match(/Precios\s+Pizarra\s+del\s+d[íi]a\s+(\d{2}\/\d{2}\/\d{4})/i);
+  if (fechaMatch) {
+    const [dd, mm, yyyy] = fechaMatch[1].split('/');
+    fechaPizarra = `${yyyy}-${mm}-${dd}T18:00:00.000Z`;
+  }
+
+  const tcConversion = tcBnaDivisaBcr || tcFallback;
 
   const cultivosConfig: Array<{ cultivo: CultivoGrano; slug: string; regexNombre: RegExp }> = [
     { cultivo: 'Soja', slug: 'soja', regexNombre: /board-soja|>Soja<|\bSOJA\b/i },
@@ -104,27 +144,26 @@ function parsearHtmlCAC(html: string, tcOficial: number): CotizacionExtraida[] {
   ];
 
   for (const cfg of cultivosConfig) {
-    // Estrategia 1: priorizar el bloque específico .board-{slug} (evita falsos positivos en menús/headers)
     const candidatosIndices: number[] = [];
     const boardRegex = new RegExp(`board-${cfg.slug}\\b`, 'gi');
     for (const m of cleanHtml.matchAll(boardRegex)) {
       if (m.index !== undefined) candidatosIndices.push(m.index);
     }
-    // Estrategia 2: recorrer TODAS las apariciones del nombre del cultivo hasta hallar una con precio
     const globalNombre = new RegExp(cfg.regexNombre.source, 'gi');
     for (const m of cleanHtml.matchAll(globalNombre)) {
       if (m.index !== undefined) candidatosIndices.push(m.index);
     }
 
     let precioArs = 0;
+    let precioUsdDirecto = 0;
     let variacion = 0;
+    let esEstimativo = false;
 
     for (const startIdx of candidatosIndices) {
-      // Tomar ventana acotada al bloque de la tarjeta (1200 chars)
       const ventana = cleanHtml.slice(startIdx, startIdx + 1200);
       const textoPlano = ventana.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 
-      // Detectar precio en pesos argentinos ($ 250.000 o $ 575.000,00)
+      // Detectar precio oficial en pesos argentinos ($295.000,00 o (E) $271.320,00)
       const priceMatches = [...textoPlano.matchAll(/\$\s*([\d]{2,3}(?:\.\d{3})+(?:,\d{1,2})?)/g)];
       for (const pm of priceMatches) {
         const val = parseNumeroAR(pm[1]);
@@ -135,20 +174,21 @@ function parsearHtmlCAC(html: string, tcOficial: number): CotizacionExtraida[] {
       }
 
       if (precioArs > 0) {
-        // Buscar variación porcentual (ej: +1,20% o -0.45%)
+        esEstimativo = /S\/C|\(E\)/i.test(textoPlano);
+
+        // Extraer el US$ directo publicado por la CAC (ej: "US$ 360.28" o "US$ (E) 170.00")
+        const usdMatch = textoPlano.match(/US\$\s*(?:\(E\)\s*)?([\d]{2,4}(?:[.,]\d{1,2})?)/i);
+        if (usdMatch) {
+          const parsedUsd = parseNumeroUSD(usdMatch[1]);
+          if (parsedUsd >= 50 && parsedUsd <= 2500) {
+            precioUsdDirecto = parsedUsd;
+          }
+        }
+
+        // Buscar variación porcentual si estuviera presente
         const varMatch = textoPlano.match(/([+-]?\d{1,2}[.,]\d{1,2})\s*%/);
         if (varMatch) {
           variacion = parseNumeroAR(varMatch[1]);
-        } else {
-          // Si CAC publica variación en pesos (ej: +$ 2.500 o - 1.500), convertir a %
-          const deltaMatch = textoPlano.match(/([+-])\s*\$?\s*([\d]{1,3}(?:\.\d{3})*(?:,\d{1,2})?)/);
-          if (deltaMatch) {
-            const signo = deltaMatch[1] === '-' ? -1 : 1;
-            const deltaArs = parseNumeroAR(deltaMatch[2]);
-            if (deltaArs > 0 && deltaArs < precioArs * 0.25) {
-              variacion = (signo * deltaArs * 100) / (precioArs - signo * deltaArs);
-            }
-          }
         }
         break;
       }
@@ -156,19 +196,25 @@ function parsearHtmlCAC(html: string, tcOficial: number): CotizacionExtraida[] {
 
     if (precioArs <= 0) continue;
 
-    const precioUsd = tcOficial > 0 ? Number((precioArs / tcOficial).toFixed(2)) : 0;
+    // Priorizar el US$ exacto de la pizarra; si no figura, usar TC BNA Divisas Comprador oficial
+    const precioUsd =
+      precioUsdDirecto > 0
+        ? Number(precioUsdDirecto.toFixed(2))
+        : tcConversion > 0
+          ? Number((precioArs / tcConversion).toFixed(2))
+          : 0;
 
     resultados.push({
       cultivo: cfg.cultivo,
-      precioArsTn: Math.round(precioArs),
+      precioArsTn: Number(precioArs.toFixed(2)),
       precioUsdTn: precioUsd,
       variacionDiariaPct: Number(variacion.toFixed(2)),
-      fuente: 'CAC BCR Rosario (Oficial)',
-      fechaCotizacion: now,
+      fuente: esEstimativo ? 'CAC BCR Rosario (Estimativo)' : 'CAC BCR Rosario (Oficial)',
+      fechaCotizacion: fechaPizarra || now,
     });
   }
 
-  return resultados;
+  return { cotizaciones: resultados, tcBnaDivisaBcr, fechaPizarra };
 }
 
 /**
@@ -248,7 +294,11 @@ Deno.serve(async (req: Request) => {
 
       if (cacRes.ok) {
         const html = await cacRes.text();
-        cotizaciones = parsearHtmlCAC(html, tipoCambio.oficialBna);
+        const parsed = parsearHtmlCAC(html, tipoCambio.bnaDivisaComprador);
+        cotizaciones = parsed.cotizaciones;
+        if (parsed.tcBnaDivisaBcr) {
+          tipoCambio.bnaDivisaComprador = parsed.tcBnaDivisaBcr;
+        }
       }
     } catch (err) {
       console.warn('Error consultando cac.bcr.com.ar:', err);
