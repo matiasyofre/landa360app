@@ -51,6 +51,7 @@ export const OcrFacturasView: React.FC<Props> = ({ onSaved }) => {
 
   const [archivo, setArchivo] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null);
   const [mimeType, setMimeType] = useState<string>('');
   const [qrInput, setQrInput] = useState('');
   const [qrDecodificado, setQrDecodificado] = useState<DatosQrArca | null>(null);
@@ -160,9 +161,18 @@ export const OcrFacturasView: React.FC<Props> = ({ onSaved }) => {
 
   const handleFileSelected = async (file: File) => {
     setArchivo(file);
-    setMimeType(file.type || 'image/jpeg');
+    const detectedMime = file.type || (file.name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg');
+    setMimeType(detectedMime);
     setAdvertencias([]);
     setInfoStatus(null);
+
+    // Usar Object URL (blob:) para que Chrome renderice el PDF dentro del iframe sin bloqueo de data: URL
+    if (pdfBlobUrl) URL.revokeObjectURL(pdfBlobUrl);
+    if (detectedMime === 'application/pdf') {
+      setPdfBlobUrl(URL.createObjectURL(file));
+    } else {
+      setPdfBlobUrl(null);
+    }
 
     const reader = new FileReader();
     reader.onload = async () => {
@@ -170,14 +180,14 @@ export const OcrFacturasView: React.FC<Props> = ({ onSaved }) => {
       setPreviewUrl(dataUrl);
 
       let qrDetected: DatosQrArca | null = qrDecodificado;
-      if (file.type.startsWith('image/')) {
+      if (detectedMime.startsWith('image/')) {
         const autoQr = await intentarLeerQrEnImagen(dataUrl);
         if (autoQr) qrDetected = autoQr;
       }
 
-      // Invocar Edge Function ocr-factura-ia (Gemini 2.5 Flash Vision)
+      // Invocar Edge Function ocr-factura-ia (Gemini Vision)
       setProcesandoIA(true);
-      const res = await finanzasService.procesarFacturaOcrIA(dataUrl, file.type || 'image/jpeg', qrDetected);
+      const res = await finanzasService.procesarFacturaOcrIA(dataUrl, detectedMime, qrDetected);
       setProcesandoIA(false);
 
       if (res.ok && res.resultado) {
@@ -317,7 +327,7 @@ export const OcrFacturasView: React.FC<Props> = ({ onSaved }) => {
             Tomar Foto / Subir Factura (PDF o JPG)
           </button>
           <span className="text-[11px] text-[#74796D]">
-            Motor: <strong>Gemini 2.5 Flash Vision</strong> + Storage privado
+            Motor: <strong>Gemini 3.0 Flash Vision</strong> + Storage privado
           </span>
         </div>
 
@@ -380,11 +390,31 @@ export const OcrFacturasView: React.FC<Props> = ({ onSaved }) => {
               <p className="text-xs text-[#74796D]">Extrayendo CUIT, CAE, IVA 21%/10.5%, percepciones y renglones.</p>
             </div>
           ) : previewUrl ? (
-            <div className="flex-1 min-h-[380px] bg-[#F7F7F2] rounded-xl border border-[#E9E5D9] overflow-hidden flex items-center justify-center">
+            <div className="flex-1 min-h-[380px] bg-[#F7F7F2] rounded-xl border border-[#E9E5D9] overflow-hidden flex flex-col">
               {mimeType === 'application/pdf' ? (
-                <iframe src={previewUrl} title="PDF Factura" className="w-full h-[520px]" />
+                <>
+                  <object
+                    data={pdfBlobUrl || previewUrl}
+                    type="application/pdf"
+                    className="w-full h-[500px]"
+                  >
+                    <iframe src={pdfBlobUrl || previewUrl} title="PDF Factura" className="w-full h-[500px]" />
+                  </object>
+                  {pdfBlobUrl && (
+                    <a
+                      href={pdfBlobUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-center py-2 text-[11px] font-bold text-[#38845A] hover:underline bg-white border-t border-[#E9E5D9]"
+                    >
+                      Abrir PDF en pestaña completa ({archivo?.name})
+                    </a>
+                  )}
+                </>
               ) : (
-                <img src={previewUrl} alt="Factura escaneada" className="max-h-[520px] w-auto object-contain" />
+                <div className="flex-1 flex items-center justify-center p-2">
+                  <img src={previewUrl} alt="Factura escaneada" className="max-h-[520px] w-auto object-contain" />
+                </div>
               )}
             </div>
           ) : (
@@ -466,13 +496,13 @@ export const OcrFacturasView: React.FC<Props> = ({ onSaved }) => {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+          <div className="grid grid-cols-2 sm:grid-cols-6 gap-2.5">
             <div>
               <label className="block font-bold text-[#24382C] mb-1">Tipo</label>
               <select
                 value={form.tipoComprobante}
                 onChange={(e) => setForm({ ...form, tipoComprobante: e.target.value as TipoComprobanteFiscal })}
-                className="w-full px-2.5 py-2 rounded-xl border border-[#DDDCD1] bg-[#F7F7F2]"
+                className="w-full px-2 py-2 rounded-xl border border-[#DDDCD1] bg-[#F7F7F2]"
               >
                 <option value="Factura A">Factura A</option>
                 <option value="Factura B">Factura B</option>
@@ -486,7 +516,7 @@ export const OcrFacturasView: React.FC<Props> = ({ onSaved }) => {
               <input
                 value={form.puntoVenta}
                 onChange={(e) => setForm({ ...form, puntoVenta: e.target.value })}
-                className="w-full px-2.5 py-2 rounded-xl border border-[#DDDCD1] bg-[#F7F7F2] font-mono"
+                className="w-full px-2 py-2 rounded-xl border border-[#DDDCD1] bg-[#F7F7F2] font-mono"
               />
             </div>
             <div>
@@ -495,7 +525,7 @@ export const OcrFacturasView: React.FC<Props> = ({ onSaved }) => {
                 required
                 value={form.numeroComprobante}
                 onChange={(e) => setForm({ ...form, numeroComprobante: e.target.value })}
-                className="w-full px-2.5 py-2 rounded-xl border border-[#DDDCD1] bg-[#F7F7F2] font-mono"
+                className="w-full px-2 py-2 rounded-xl border border-[#DDDCD1] bg-[#F7F7F2] font-mono"
               />
             </div>
             <div>
@@ -508,23 +538,25 @@ export const OcrFacturasView: React.FC<Props> = ({ onSaved }) => {
               />
             </div>
             <div>
-              <label className="block font-bold text-[#24382C] mb-1">Moneda / TC</label>
-              <div className="flex gap-1">
-                <select
-                  value={form.moneda}
-                  onChange={(e) => setForm({ ...form, moneda: e.target.value as MonedaFinanciera })}
-                  className="px-2 py-2 rounded-xl border border-[#DDDCD1] bg-[#F7F7F2] font-bold"
-                >
-                  <option value="ARS">ARS</option>
-                  <option value="USD">USD</option>
-                </select>
-                <input
-                  type="number"
-                  value={form.tcOperacionInmutable}
-                  onChange={(e) => setForm({ ...form, tcOperacionInmutable: parseFloat(e.target.value) || 1596 })}
-                  className="w-full px-2 py-2 rounded-xl border border-[#DDDCD1] bg-[#F7F7F2] font-mono"
-                />
-              </div>
+              <label className="block font-bold text-[#24382C] mb-1">Moneda</label>
+              <select
+                value={form.moneda}
+                onChange={(e) => setForm({ ...form, moneda: e.target.value as MonedaFinanciera })}
+                className="w-full px-2 py-2 rounded-xl border border-[#DDDCD1] bg-[#F7F7F2] font-bold"
+              >
+                <option value="ARS">ARS</option>
+                <option value="USD">USD</option>
+              </select>
+            </div>
+            <div>
+              <label className="block font-bold text-[#24382C] mb-1">TC Oficial</label>
+              <input
+                type="number"
+                step="0.1"
+                value={form.tcOperacionInmutable}
+                onChange={(e) => setForm({ ...form, tcOperacionInmutable: parseFloat(e.target.value) || 1596 })}
+                className="w-full px-2 py-2 rounded-xl border border-[#DDDCD1] bg-[#F7F7F2] font-mono font-bold"
+              />
             </div>
           </div>
 

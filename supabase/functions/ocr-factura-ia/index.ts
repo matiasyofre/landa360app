@@ -91,38 +91,61 @@ Deno.serve(async (req: Request) => {
       ? `${PROMPT_FACTURA_ARCA}\n\nDatos oficiales ya decodificados del QR ARCA (prioriza estos valores fiscales exactos para CUIT, número, fecha, total y CAE, y complétalos con los renglones e impuestos de la imagen):\n${JSON.stringify(qrData)}`
       : PROMPT_FACTURA_ARCA;
 
-    const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const modelosCandidatos = [
+      'gemini-3.0-flash',
+      'gemini-3-flash-preview',
+      'gemini-2.5-flash',
+      'gemini-2.5-flash-lite',
+    ];
 
-    const geminiRes = await fetch(geminiUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [
-          {
-            parts: [
-              { text: promptFinal },
-              {
-                inlineData: {
-                  mimeType,
-                  data: cleanBase64,
+    let geminiRes: Response | null = null;
+    let modeloUsado = modelosCandidatos[0];
+    let ultimoError = '';
+
+    for (const modelo of modelosCandidatos) {
+      const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const res = await fetch(geminiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [
+            {
+              parts: [
+                { text: promptFinal },
+                {
+                  inlineData: {
+                    mimeType,
+                    data: cleanBase64,
+                  },
                 },
-              },
-            ],
+              ],
+            },
+          ],
+          generationConfig: {
+            temperature: 0.1,
+            responseMimeType: 'application/json',
           },
-        ],
-        generationConfig: {
-          temperature: 0.1,
-          responseMimeType: 'application/json',
-        },
-      }),
-    });
+        }),
+      });
 
-    if (!geminiRes.ok) {
-      const errTxt = await geminiRes.text();
+      if (res.ok) {
+        geminiRes = res;
+        modeloUsado = modelo;
+        break;
+      }
+
+      ultimoError = `(${res.status}) ${(await res.text()).slice(0, 260)}`;
+      // Si es 404 (modelo no disponible para esta key), probar el siguiente modelo
+      if (res.status !== 404) {
+        break;
+      }
+    }
+
+    if (!geminiRes) {
       return new Response(
         JSON.stringify({
           ok: false,
-          error: `Error en Gemini Vision API (${geminiRes.status}): ${errTxt.slice(0, 300)}`,
+          error: `Error en Gemini Vision API: ${ultimoError}`,
         }),
         { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
@@ -139,7 +162,7 @@ Deno.serve(async (req: Request) => {
       JSON.stringify({
         ok: true,
         tiempoMs,
-        modelo: 'gemini-2.5-flash',
+        modelo: modeloUsado,
         data: parsed,
       }),
       { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
