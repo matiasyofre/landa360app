@@ -393,13 +393,11 @@ export const OcrFacturasView: React.FC<Props> = ({ onSaved }) => {
             <div className="flex-1 min-h-[380px] bg-[#F7F7F2] rounded-xl border border-[#E9E5D9] overflow-hidden flex flex-col">
               {mimeType === 'application/pdf' ? (
                 <>
-                  <object
-                    data={pdfBlobUrl || previewUrl}
-                    type="application/pdf"
-                    className="w-full h-[500px]"
-                  >
-                    <iframe src={pdfBlobUrl || previewUrl} title="PDF Factura" className="w-full h-[500px]" />
-                  </object>
+                  <iframe
+                    src={`${pdfBlobUrl || previewUrl}#toolbar=1&navpanes=0`}
+                    title="PDF Factura"
+                    className="w-full h-[520px] border-0"
+                  />
                   {pdfBlobUrl && (
                     <a
                       href={pdfBlobUrl}

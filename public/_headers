@@ -15,4 +15,4 @@
   Permissions-Policy: camera=(self), microphone=(), geolocation=(self)
 
   # 6. Content Security Policy (CSP) para Plataforma Agropecuaria & Mapas GIS
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https: http:; connect-src 'self' https: wss:; frame-ancestors 'none'; form-action 'self'; upgrade-insecure-requests;
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https: http:; object-src 'self' blob:; frame-src 'self' blob:; connect-src 'self' https: wss:; frame-ancestors 'none'; form-action 'self'; upgrade-insecure-requests;
