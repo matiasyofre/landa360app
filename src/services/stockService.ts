@@ -460,16 +460,62 @@ export const stockService = {
     pizarraEnVivo: boolean;
     mensaje: string;
   }> {
-    const [lista, tipoCambio] = await Promise.all([
-      this.obtenerPizarra(tenantId),
-      this.obtenerTipoCambioEnVivo(tenantId),
-    ]);
+    const lista = await this.obtenerPizarra(tenantId);
     const now = new Date().toISOString();
     let pizarraEnVivo = false;
     let actualizada = lista;
     let mensaje = '';
+    let tipoCambio: TipoCambioResumen | null = null;
 
-    // 1. Intentar traer Pizarra Rosario real en JSON (granos.ar wrapper abierto)
+    // 0. PRIORIDAD 1: Supabase Edge Function propia (lee directo de cac.bcr.com.ar sin CORS)
+    try {
+      const { data: fnData, error: fnError } = await supabase.functions.invoke('sync-pizarra-bcr', {
+        body: { tenant_id: isValidUUID(tenantId) ? tenantId : undefined },
+      });
+
+      if (!fnError && fnData?.ok && Array.isArray(fnData.cotizaciones) && fnData.cotizaciones.length > 0) {
+        if (fnData.tipoCambio) {
+          tipoCambio = fnData.tipoCambio as TipoCambioResumen;
+          localStorage.setItem(keyFor('tipo_cambio', tenantId), JSON.stringify(tipoCambio));
+        }
+        const tcOficial = tipoCambio?.oficialBna || 1200;
+
+        actualizada = lista.map((c) => {
+          const match = fnData.cotizaciones.find((x: any) => x.cultivo === c.cultivo);
+          if (match) {
+            return {
+              ...c,
+              precioUsdTn: Number(match.precioUsdTn),
+              precioArsTn: Number(match.precioArsTn),
+              variacionDiariaPct: Number(match.variacionDiariaPct || 0),
+              fuente: match.fuente || 'CAC BCR Rosario (Oficial)',
+              fechaCotizacion: match.fechaCotizacion || now,
+            };
+          }
+          return {
+            ...c,
+            precioArsTn: Number((c.precioUsdTn * tcOficial).toFixed(0)),
+          };
+        });
+
+        pizarraEnVivo = true;
+        mensaje = `Sincronizado en vivo vía Edge Function (${fnData.fuente}) y Dólar Oficial $${tcOficial.toLocaleString('es-AR')}.`;
+        localStorage.setItem(keyFor('pizarra', tenantId), JSON.stringify(actualizada));
+        return {
+          pizarra: actualizada,
+          tipoCambio: tipoCambio || (await this.obtenerTipoCambioEnVivo(tenantId)),
+          pizarraEnVivo: true,
+          mensaje,
+        };
+      }
+    } catch (err) {
+      console.warn('Edge Function sync-pizarra-bcr no desplegada aún, usando fallback directo:', err);
+    }
+
+    // 1. Obtener Tipo de Cambio real desde DolarAPI si no vino de la Edge Function
+    tipoCambio = tipoCambio || (await this.obtenerTipoCambioEnVivo(tenantId));
+
+    // 2. PRIORIDAD 2: Feed JSON público comunitario (granos.ar)
     try {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 5000);
@@ -497,8 +543,8 @@ export const stockService = {
           const entry = granos[mapaClaves[c.cultivo]];
           if (entry && (entry.ars_tn || entry.usd_tn)) {
             huboAlgunDato = true;
-            const ars = Number(entry.ars_tn || (Number(entry.usd_tn) * tcPizarra));
-            const usd = Number(entry.usd_tn || (ars / tcPizarra));
+            const ars = Number(entry.ars_tn || Number(entry.usd_tn) * tcPizarra);
+            const usd = Number(entry.usd_tn || ars / tcPizarra);
             const varPct = Number(entry.variacion_pct_vs_rueda_anterior || 0);
             return {
               ...c,
@@ -511,7 +557,7 @@ export const stockService = {
           }
           return {
             ...c,
-            precioArsTn: Number((c.precioUsdTn * tipoCambio.oficialBna).toFixed(0)),
+            precioArsTn: Number((c.precioUsdTn * tipoCambio!.oficialBna).toFixed(0)),
           };
         });
 
