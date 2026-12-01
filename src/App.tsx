@@ -11,6 +11,7 @@ import { ModuloAgricolaHub } from './modules/m2_agricola/ModuloAgricolaHub';
 import { ModuloGanaderoHub } from './modules/m3_ganaderia/ModuloGanaderoHub';
 import { ModuloStockHub } from './modules/m4_stock/ModuloStockHub';
 import { ModuloFinanzasHub } from './modules/m5_finanzas/ModuloFinanzasHub';
+import { ModuloClimaMaquinariaHub } from './modules/m6_clima_maquinaria/ModuloClimaMaquinariaHub';
 import { LockScreen } from './modules/m1_nucleo/LockScreen';
 import { useInactivityLock } from './hooks/useInactivityLock';
 import {
@@ -30,13 +31,14 @@ import {
   Shield,
   Beef,
   Warehouse,
-  Landmark
+  Landmark,
+  CloudSun
 } from 'lucide-react';
 
 function DashboardView() {
   const { user, setUser, tenant, rolActivo, cambiarRolActivo, roles, logout } = useAuth();
   const [showWizard, setShowWizard] = useState(false);
-  const [moduloActivo, setModuloActivo] = useState<'M1' | 'M2' | 'M3' | 'M4' | 'M5'>('M5');
+  const [moduloActivo, setModuloActivo] = useState<'M1' | 'M2' | 'M3' | 'M4' | 'M5' | 'M6'>('M6');
   const [activeTab, setActiveTab] = useState<'colaboradores' | 'roles' | 'auditoria' | 'respaldo' | 'parametros_agricolas'>('colaboradores');
 
   // Blindaje Zero-Trust: Auto-Logout por inactividad a los 15 minutos
@@ -201,6 +203,17 @@ function DashboardView() {
           >
             <Landmark className="w-4 h-4 text-campo-verde" />
             <span>M5: Finanzas & OCR (8)</span>
+          </button>
+
+          <button
+            onClick={() => setModuloActivo('M6')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap ${moduloActivo === 'M6'
+              ? 'bg-campo-bosque text-white shadow-sm ring-2 ring-campo-verde/50'
+              : 'text-campo-muted hover:text-campo-texto hover:bg-campo-blanco'
+              }`}
+          >
+            <CloudSun className="w-4 h-4 text-campo-verde" />
+            <span>M6: Clima & Maquinaria (8)</span>
             <span className="px-1.5 py-0.2 text-[10px] bg-campo-verde text-white rounded font-bold">Nuevo</span>
           </button>
 
@@ -212,6 +225,19 @@ function DashboardView() {
             <span>"Armá tu campo" (FN-1.6)</span>
           </button>
         </div>
+
+        {/* ================================================================== */}
+        {/* VISTAS DEL MÓDULO 6: CLIMA, LLUVIAS & MAQUINARIA (8 FUNCIONES)     */}
+        {/* ================================================================== */}
+        {moduloActivo === 'M6' && (
+          <ModuloClimaMaquinariaHub
+            canViewFinancials={
+              Boolean(rolActivo?.funcionesIds?.includes('fn_1_3_privacidad_precios')) &&
+              !rolActivo?.nombre.toLowerCase().includes('capataz') &&
+              !rolActivo?.nombre.toLowerCase().includes('contratista')
+            }
+          />
+        )}
 
         {/* ================================================================== */}
         {/* VISTAS DEL MÓDULO 5: FINANZAS BIMONETARIAS & OCR (8 FUNCIONES)     */}

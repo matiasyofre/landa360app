@@ -57,6 +57,9 @@ const ROLES_PREDETERMINADOS = (tenantId: string): Rol[] => [
       'fn_4_4_galpon_insumos',
       'fn_4_6_alertas_reposicion',
       'fn_6_1_pluviometro',
+      'fn_6_2_historial_pluviometrico',
+      'fn_6_3_eventos_adversos',
+      'fn_6_4_pronostico_coordenadas',
       'fn_7_1_dashboard_ejecutivo'
     ]
   },
@@ -75,6 +78,10 @@ const ROLES_PREDETERMINADOS = (tenantId: string): Rol[] => [
       'fn_4_3_movimientos_cereal',
       'fn_4_4_galpon_insumos',
       'fn_6_1_pluviometro',
+      'fn_6_2_historial_pluviometrico',
+      'fn_6_4_pronostico_coordenadas',
+      'fn_6_5_parque_maquinaria',
+      'fn_6_6_horometros',
       'fn_6_2_maquinaria_service'
     ]
   },

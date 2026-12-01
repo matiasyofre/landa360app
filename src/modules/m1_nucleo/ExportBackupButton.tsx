@@ -6,6 +6,7 @@ import { agricolaService } from '../../services/agricolaService';
 import { ganaderiaService } from '../../services/ganaderiaService';
 import { stockService } from '../../services/stockService';
 import { finanzasService } from '../../services/finanzasService';
+import { climaMaquinariaService } from '../../services/climaMaquinariaService';
 import { 
   Download, 
   ShieldCheck, 
@@ -46,7 +47,14 @@ export function ExportBackupButton() {
         comprobantesM5,
         chequesM5,
         movCajaM5,
-        cobranzasM5
+        cobranzasM5,
+        pluviometrosM6,
+        lluviasM6,
+        eventosM6,
+        maquinariaM6,
+        lecturasM6,
+        servicesM6,
+        nominaM6
       ] = await Promise.all([
         tenantUuid ? supabase.from('tenants').select('*').eq('id', tenant.id) : Promise.resolve({ data: [tenant] }),
         tenantUuid ? supabase.from('roles').select('*').eq('tenant_id', tenant.id) : Promise.resolve({ data: [] }),
@@ -68,7 +76,14 @@ export function ExportBackupButton() {
         finanzasService.obtenerComprobantes(tenant.id).catch(() => []),
         finanzasService.obtenerCheques(tenant.id).catch(() => []),
         finanzasService.obtenerMovimientosCaja(tenant.id).catch(() => []),
-        finanzasService.obtenerCobranzas(tenant.id).catch(() => [])
+        finanzasService.obtenerCobranzas(tenant.id).catch(() => []),
+        climaMaquinariaService.obtenerPluviometros(tenant.id).catch(() => []),
+        climaMaquinariaService.obtenerLluvias(tenant.id).catch(() => []),
+        climaMaquinariaService.obtenerEventosAdversos(tenant.id).catch(() => []),
+        climaMaquinariaService.obtenerMaquinaria(tenant.id).catch(() => []),
+        climaMaquinariaService.obtenerLecturasHorometro(tenant.id).catch(() => []),
+        climaMaquinariaService.obtenerServicesMaquinaria(tenant.id).catch(() => []),
+        climaMaquinariaService.obtenerNomina(tenant.id).catch(() => [])
       ]);
 
       const campanaActiva = campanasM2.find((c) => c.activa) || campanasM2[0];
@@ -79,7 +94,7 @@ export function ExportBackupButton() {
       const backupData = {
         metadata: {
           sistema: 'Landa360',
-          version: 'Escenario A (M1–M5 Completo)',
+          version: 'Escenario A (M1–M6 Completo)',
           tenantId: tenant.id,
           cuit: tenant.cuit,
           nombreFantasia: tenant.nombreFantasia,
@@ -127,6 +142,15 @@ export function ExportBackupButton() {
           cheques: chequesM5,
           movimientosCaja: movCajaM5,
           cobranzasProyectadas: cobranzasM5
+        },
+        m6_clima_maquinaria: {
+          pluviometros: pluviometrosM6,
+          lluvias: lluviasM6,
+          eventosAdversos: eventosM6,
+          maquinaria: maquinariaM6,
+          lecturasHorometro: lecturasM6,
+          servicesMaquinaria: servicesM6,
+          nominaPrestadores: nominaM6
         }
       };
 
