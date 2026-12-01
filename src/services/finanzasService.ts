@@ -636,11 +636,11 @@ export const finanzasService = {
       const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
       const path = `${tenantId}/${Date.now()}_${safeName}`;
       const { error } = await supabase.storage
-        .from('facturas-compras')
+        .from('facturas-ocr')
         .upload(path, file, { upsert: false, contentType: file.type });
 
       if (error) {
-        console.warn('Bucket facturas-compras no disponible aún (fallback local):', error.message);
+        console.warn('Bucket facturas-ocr no disponible aún (fallback local):', error.message);
         return { uploaded: false };
       }
       return { storagePath: path, uploaded: true };
