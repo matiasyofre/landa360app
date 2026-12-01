@@ -1,12 +1,12 @@
 // ==============================================================================
 // LANDA360: FN-4.2 - VALUACIÓN DINÁMICA A PRECIO PIZARRA ROSARIO (BCR)
-// Algoritmo: Valuacion_USD = Sumatoria(Toneladas_Almacenadas * Precio_Pizarra_USD_tn)
+// Selector Bimonetario USD / ARS con Tipo de Cambio real (DolarAPI: Oficial / MEP / Manual)
 // Protegido por Matriz de Privacidad Estricta (FN-1.3)
 // ==============================================================================
 
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { stockService } from '../../services/stockService';
+import { stockService, TipoCambioResumen } from '../../services/stockService';
 import { SiloAcopio, CotizacionPizarra, CultivoGrano, TABLA_SAGYP } from '../../types/stock';
 import {
   TrendingUp,
@@ -17,11 +17,17 @@ import {
   Check,
   Edit2,
   Building,
+  Info,
+  Wifi,
+  WifiOff,
 } from 'lucide-react';
 
 interface Props {
   canViewFinancials: boolean;
 }
+
+type MonedaVista = 'USD' | 'ARS';
+type TipoCambioModo = 'oficial' | 'mep' | 'manual';
 
 export const ValuacionPizarraView: React.FC<Props> = ({ canViewFinancials }) => {
   const { tenant } = useAuth();
@@ -29,17 +35,33 @@ export const ValuacionPizarraView: React.FC<Props> = ({ canViewFinancials }) => 
 
   const [silos, setSilos] = useState<SiloAcopio[]>([]);
   const [pizarra, setPizarra] = useState<CotizacionPizarra[]>([]);
+  const [moneda, setMoneda] = useState<MonedaVista>('USD');
+  const [tcModo, setTcModo] = useState<TipoCambioModo>('oficial');
+  const [tcManual, setTcManual] = useState<number>(1200);
+  const [tipoCambio, setTipoCambio] = useState<TipoCambioResumen>({
+    oficialBna: 1200,
+    mayorista: 1180,
+    mepBolsa: 1250,
+    enVivo: false,
+    fuente: 'Cargando...',
+    fechaActualizacion: new Date().toISOString(),
+  });
+
   const [editingCultivo, setEditingCultivo] = useState<CultivoGrano | null>(null);
   const [editPrice, setEditPrice] = useState<string>('');
   const [syncing, setSyncing] = useState(false);
+  const [statusSync, setStatusSync] = useState<string | null>(null);
 
   const cargar = async () => {
-    const [s, p] = await Promise.all([
+    const [s, p, tc] = await Promise.all([
       stockService.obtenerSilos(tenantId),
       stockService.obtenerPizarra(tenantId),
+      stockService.obtenerTipoCambioEnVivo(tenantId),
     ]);
     setSilos(s);
     setPizarra(p);
+    setTipoCambio(tc);
+    setTcManual(tc.oficialBna);
   };
 
   useEffect(() => {
@@ -54,25 +76,57 @@ export const ValuacionPizarraView: React.FC<Props> = ({ canViewFinancials }) => 
         </div>
         <h3 className="text-lg font-black text-[#24382C]">Acceso Financiero Restringido (FN-1.3)</h3>
         <p className="text-xs text-[#74796D] max-w-md mx-auto">
-          Tu rol actual no tiene permisos para visualizar valuaciones patrimoniales en USD ni cotizaciones financieras de Pizarra Rosario. Solo Dueño, Administrador o Contador pueden acceder a esta vista.
+          Tu rol actual no tiene permisos para visualizar valuaciones patrimoniales ni cotizaciones de Pizarra Rosario. Solo Dueño, Administrador o Contador pueden acceder a esta vista.
         </p>
       </div>
     );
   }
 
+  // Tipo de cambio activo según selector
+  const tcActivo =
+    tcModo === 'oficial'
+      ? tipoCambio.oficialBna
+      : tcModo === 'mep'
+        ? tipoCambio.mepBolsa
+        : tcManual > 0
+          ? tcManual
+          : tipoCambio.oficialBna;
+
+  const tcEtiqueta =
+    tcModo === 'oficial' ? 'Oficial BNA' : tcModo === 'mep' ? 'Dólar MEP' : 'Manual';
+
   const handleSincronizarBCR = async () => {
     setSyncing(true);
-    const updated = await stockService.sincronizarCierreDiarioBCR(tenantId);
-    setPizarra(updated);
-    setTimeout(() => setSyncing(false), 400);
+    setStatusSync(null);
+    const res = await stockService.sincronizarCierreDiarioBCR(tenantId);
+    setPizarra(res.pizarra);
+    setTipoCambio(res.tipoCambio);
+    if (tcModo !== 'manual') setTcManual(res.tipoCambio.oficialBna);
+    setStatusSync(res.mensaje);
+    setSyncing(false);
   };
 
   const handleGuardarPrecio = async (cultivo: CultivoGrano) => {
     const val = parseFloat(editPrice);
     if (isNaN(val) || val < 0) return;
-    const updated = await stockService.actualizarCotizacionPizarra(tenantId, cultivo, val);
+    const updated = await stockService.actualizarCotizacionPizarra(
+      tenantId,
+      cultivo,
+      val,
+      tcActivo,
+      moneda
+    );
     setPizarra(updated);
     setEditingCultivo(null);
+  };
+
+  const formatMonto = (montoUsd: number, forceMoneda?: MonedaVista) => {
+    const m = forceMoneda || moneda;
+    if (m === 'ARS') {
+      const ars = montoUsd * tcActivo;
+      return `$ ${ars.toLocaleString('es-AR', { maximumFractionDigits: 0 })} ARS`;
+    }
+    return `USD ${montoUsd.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   };
 
   // Agrupación patrimonial por cultivo
@@ -80,48 +134,90 @@ export const ValuacionPizarraView: React.FC<Props> = ({ canViewFinancials }) => 
     const silosCultivo = silos.filter((s) => s.cultivo === cot.cultivo);
     const toneladas = silosCultivo.reduce((acc, s) => acc + s.toneladasActuales, 0);
     const valuacionUsd = Number((toneladas * cot.precioUsdTn).toFixed(2));
+    const precioArsCalculado = Number((cot.precioUsdTn * tcActivo).toFixed(0));
     return {
       cotizacion: cot,
       unidades: silosCultivo.length,
       toneladas,
       valuacionUsd,
+      precioArsCalculado,
     };
   });
 
   const totalToneladas = resumenPorCultivo.reduce((acc, r) => acc + r.toneladas, 0);
-  const totalActivoRealizableUsd = resumenPorCultivo.reduce((acc, r) => acc + r.valuacionUsd, 0);
+  const totalActivoUsd = resumenPorCultivo.reduce((acc, r) => acc + r.valuacionUsd, 0);
   const ultimaActualizacion = pizarra[0]?.fechaCotizacion
     ? new Date(pizarra[0].fechaCotizacion).toLocaleString('es-AR')
     : '—';
 
   return (
-    <div className="space-y-6">
-      {/* Banner Patrimonial Principal */}
+    <div className="space-y-5">
+      {/* Banner Patrimonial Principal con Selector de Moneda USD / ARS */}
       <div className="bg-gradient-to-br from-[#24382C] to-[#1a2b21] text-white p-6 rounded-3xl shadow-md flex flex-col lg:flex-row lg:items-center justify-between gap-6">
         <div className="space-y-1.5">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#83A653]/30 text-[#E9E5D9] border border-[#83A653]/50 uppercase">
-              FN-4.2 • Valuación Patrimonial en Tiempo Real
+              FN-4.2 • Valuación Patrimonial Bimonetaria
             </span>
-            <span className="text-[11px] text-[#B6A77D] font-mono">BCR Rosario</span>
+            <span className="inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded-full bg-black/25 text-[#E9E5D9]">
+              {tipoCambio.enVivo ? (
+                <Wifi className="w-3 h-3 text-[#83A653]" />
+              ) : (
+                <WifiOff className="w-3 h-3 text-[#D9A441]" />
+              )}
+              TC {tcEtiqueta}: ${tcActivo.toLocaleString('es-AR')}
+            </span>
           </div>
+
           <p className="text-xs text-[#E9E5D9]/80">Activo Realizable en Cereal Almacenado</p>
-          <div className="text-3xl sm:text-4xl font-black font-mono tracking-tight text-white flex items-baseline gap-2">
-            <span>USD {totalActivoRealizableUsd.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+          <div className="text-3xl sm:text-4xl font-black font-mono tracking-tight text-white">
+            {formatMonto(totalActivoUsd)}
           </div>
-          <p className="text-[11px] text-[#E9E5D9]/70 font-mono">
-            Fórmula: Σ(Toneladas_Almacenadas × Precio_Pizarra_USD_tn) • Total: {totalToneladas.toLocaleString('es-AR', { maximumFractionDigits: 2 })} tn
+          <p className="text-xs text-[#83A653] font-mono font-semibold">
+            Equivalente: {formatMonto(totalActivoUsd, moneda === 'USD' ? 'ARS' : 'USD')} •{' '}
+            {totalToneladas.toLocaleString('es-AR', { maximumFractionDigits: 2 })} tn acopiadas
           </p>
         </div>
 
-        <div className="flex flex-col items-start lg:items-end gap-2">
+        {/* Controles Derecha: Switch USD/ARS + Botón Sync */}
+        <div className="flex flex-col items-start lg:items-end gap-3">
+          {/* Switch Moneda ARS / USD */}
+          <div className="inline-flex items-center bg-black/30 p-1 rounded-xl border border-white/15">
+            <button
+              onClick={() => {
+                setMoneda('USD');
+                setEditingCultivo(null);
+              }}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                moneda === 'USD'
+                  ? 'bg-[#83A653] text-white shadow-sm'
+                  : 'text-[#E9E5D9]/70 hover:text-white'
+              }`}
+            >
+              USD (Dólares)
+            </button>
+            <button
+              onClick={() => {
+                setMoneda('ARS');
+                setEditingCultivo(null);
+              }}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                moneda === 'ARS'
+                  ? 'bg-[#83A653] text-white shadow-sm'
+                  : 'text-[#E9E5D9]/70 hover:text-white'
+              }`}
+            >
+              ARS (Pesos)
+            </button>
+          </div>
+
           <button
             onClick={handleSincronizarBCR}
             disabled={syncing}
-            className="px-4 py-2.5 rounded-xl bg-[#83A653] hover:bg-[#38845A] text-white text-xs font-bold flex items-center gap-2 transition-all shadow-sm"
+            className="px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-white text-xs font-bold flex items-center gap-2 transition-all"
           >
             <RefreshCw className={`w-4 h-4 ${syncing ? 'animate-spin' : ''}`} />
-            {syncing ? 'Sincronizando BCR...' : 'Actualizar Cierre Pizarra BCR'}
+            {syncing ? 'Consultando APIs...' : 'Sincronizar Pizarra y Dólar'}
           </button>
           <span className="text-[10px] text-[#E9E5D9]/60 font-mono">
             Última actualización: {ultimaActualizacion}
@@ -129,14 +225,82 @@ export const ValuacionPizarraView: React.FC<Props> = ({ canViewFinancials }) => 
         </div>
       </div>
 
-      {/* Pizarra Rosario Editable + Valuación por Cultivo */}
+      {/* Barra de Tipo de Cambio & Transparencia de Fuente */}
+      <div className="bg-white p-4 rounded-2xl border border-[#DDDCD1] shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-bold text-[#24382C]">Tipo de Cambio de Conversión:</span>
+          <button
+            onClick={() => setTcModo('oficial')}
+            className={`px-3 py-1.5 rounded-xl font-mono text-[11px] font-bold border transition-all ${
+              tcModo === 'oficial'
+                ? 'bg-[#24382C] text-white border-[#24382C]'
+                : 'bg-[#F7F7F2] text-[#343B2D] border-[#DDDCD1]'
+            }`}
+          >
+            Oficial BNA: ${tipoCambio.oficialBna.toLocaleString('es-AR')}
+          </button>
+          <button
+            onClick={() => setTcModo('mep')}
+            className={`px-3 py-1.5 rounded-xl font-mono text-[11px] font-bold border transition-all ${
+              tcModo === 'mep'
+                ? 'bg-[#24382C] text-white border-[#24382C]'
+                : 'bg-[#F7F7F2] text-[#343B2D] border-[#DDDCD1]'
+            }`}
+          >
+            Dólar MEP: ${tipoCambio.mepBolsa.toLocaleString('es-AR')}
+          </button>
+          <div className="inline-flex items-center gap-1.5">
+            <button
+              onClick={() => setTcModo('manual')}
+              className={`px-3 py-1.5 rounded-xl font-mono text-[11px] font-bold border transition-all ${
+                tcModo === 'manual'
+                  ? 'bg-[#24382C] text-white border-[#24382C]'
+                  : 'bg-[#F7F7F2] text-[#343B2D] border-[#DDDCD1]'
+              }`}
+            >
+              Manual
+            </button>
+            {tcModo === 'manual' && (
+              <input
+                type="number"
+                step="10"
+                min="1"
+                value={tcManual}
+                onChange={(e) => setTcManual(parseFloat(e.target.value) || 0)}
+                className="w-24 px-2.5 py-1.5 rounded-xl border border-[#83A653] bg-[#F7F7F2] font-mono font-bold text-xs"
+              />
+            )}
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1.5 text-[11px] text-[#74796D]">
+          <Info className="w-3.5 h-3.5 text-[#52849A] shrink-0" />
+          <span>
+            Dólar: <strong className="text-[#24382C]">{tipoCambio.fuente}</strong> • Pizarra:{' '}
+            <strong className="text-[#24382C]">{pizarra[0]?.fuente || 'Referencia editable'}</strong>
+          </span>
+        </div>
+      </div>
+
+      {statusSync && (
+        <div className="p-3 rounded-xl bg-[#52849A]/10 border border-[#52849A]/30 text-xs text-[#24382C] flex items-center gap-2">
+          <Info className="w-4 h-4 text-[#52849A] shrink-0" />
+          <span>{statusSync}</span>
+        </div>
+      )}
+
+      {/* Tabla Pizarra Rosario Editable + Valuación por Cultivo */}
       <div className="bg-white rounded-2xl border border-[#DDDCD1] shadow-sm overflow-hidden">
-        <div className="p-4 border-b border-[#E9E5D9] flex items-center justify-between">
+        <div className="p-4 border-b border-[#E9E5D9] flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Building className="w-4 h-4 text-[#83A653]" />
-            <h3 className="text-sm font-black text-[#24382C]">Pizarra Bolsa de Comercio de Rosario & Desglose</h3>
+            <h3 className="text-sm font-black text-[#24382C]">
+              Pizarra Bolsa de Comercio de Rosario & Desglose ({moneda})
+            </h3>
           </div>
-          <span className="text-[11px] text-[#74796D]">Hacé clic en el lápiz para ajustar un precio manualmente</span>
+          <span className="text-[11px] text-[#74796D]">
+            Hacé clic en el lápiz para cargar el precio en <strong>{moneda}/tn</strong>
+          </span>
         </div>
 
         <div className="overflow-x-auto">
@@ -144,19 +308,19 @@ export const ValuacionPizarraView: React.FC<Props> = ({ canViewFinancials }) => 
             <thead className="bg-[#F7F7F2] text-[#74796D] uppercase text-[10px] font-bold border-b border-[#DDDCD1]">
               <tr>
                 <th className="px-4 py-3">Cultivo</th>
-                <th className="px-4 py-3 text-right">Precio Pizarra (USD/tn)</th>
-                <th className="px-4 py-3 text-center">Var. Diaria</th>
+                <th className="px-4 py-3 text-right">Precio Pizarra ({moneda}/tn)</th>
+                <th className="px-4 py-3 text-center">Fuente / Var.</th>
                 <th className="px-4 py-3 text-right">Stock Físico (tn)</th>
                 <th className="px-4 py-3 text-center">Unidades</th>
-                <th className="px-4 py-3 text-right">Valuación Total (USD)</th>
+                <th className="px-4 py-3 text-right">Valuación Total ({moneda})</th>
                 <th className="px-4 py-3 text-right">% Cartera</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E9E5D9]">
-              {resumenPorCultivo.map(({ cotizacion, unidades, toneladas, valuacionUsd }) => {
-                const participacion =
-                  totalActivoRealizableUsd > 0 ? (valuacionUsd / totalActivoRealizableUsd) * 100 : 0;
+              {resumenPorCultivo.map(({ cotizacion, unidades, toneladas, valuacionUsd, precioArsCalculado }) => {
+                const participacion = totalActivoUsd > 0 ? (valuacionUsd / totalActivoUsd) * 100 : 0;
                 const isEditing = editingCultivo === cotizacion.cultivo;
+                const precioMostrado = moneda === 'USD' ? cotizacion.precioUsdTn : precioArsCalculado;
 
                 return (
                   <tr key={cotizacion.cultivo} className="hover:bg-[#F7F7F2]/60">
@@ -172,10 +336,10 @@ export const ValuacionPizarraView: React.FC<Props> = ({ canViewFinancials }) => 
                         <div className="inline-flex items-center gap-1">
                           <input
                             type="number"
-                            step="0.5"
+                            step={moneda === 'USD' ? '0.5' : '1000'}
                             value={editPrice}
                             onChange={(e) => setEditPrice(e.target.value)}
-                            className="w-24 px-2 py-1 rounded border border-[#83A653] bg-white text-right font-mono"
+                            className="w-28 px-2 py-1 rounded border border-[#83A653] bg-white text-right font-mono"
                             autoFocus
                           />
                           <button
@@ -187,23 +351,27 @@ export const ValuacionPizarraView: React.FC<Props> = ({ canViewFinancials }) => 
                         </div>
                       ) : (
                         <div className="inline-flex items-center gap-2">
-                          <span>USD {cotizacion.precioUsdTn.toFixed(2)}</span>
+                          <span>
+                            {moneda === 'USD'
+                              ? `USD ${cotizacion.precioUsdTn.toFixed(2)}`
+                              : `$ ${precioArsCalculado.toLocaleString('es-AR')}`}
+                          </span>
                           <button
                             onClick={() => {
                               setEditingCultivo(cotizacion.cultivo);
-                              setEditPrice(String(cotizacion.precioUsdTn));
+                              setEditPrice(String(precioMostrado));
                             }}
                             className="text-[#74796D] hover:text-[#24382C]"
-                            title="Editar cotización"
+                            title={`Editar cotización en ${moneda}/tn`}
                           >
                             <Edit2 className="w-3 h-3" />
                           </button>
                         </div>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-center font-mono">
+                    <td className="px-4 py-3 text-center">
                       <span
-                        className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                        className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
                           cotizacion.variacionDiariaPct > 0
                             ? 'bg-[#38845A]/15 text-[#38845A]'
                             : cotizacion.variacionDiariaPct < 0
@@ -219,13 +387,14 @@ export const ValuacionPizarraView: React.FC<Props> = ({ canViewFinancials }) => 
                         {cotizacion.variacionDiariaPct > 0 ? '+' : ''}
                         {cotizacion.variacionDiariaPct.toFixed(2)}%
                       </span>
+                      <span className="block text-[9px] text-[#74796D] mt-0.5">{cotizacion.fuente}</span>
                     </td>
                     <td className="px-4 py-3 text-right font-mono text-[#343B2D]">
                       {toneladas.toLocaleString('es-AR', { maximumFractionDigits: 2 })} tn
                     </td>
                     <td className="px-4 py-3 text-center font-mono text-[#74796D]">{unidades}</td>
                     <td className="px-4 py-3 text-right font-mono font-black text-[#38845A]">
-                      USD {valuacionUsd.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      {formatMonto(valuacionUsd)}
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="inline-flex items-center gap-2">
@@ -254,12 +423,14 @@ export const ValuacionPizarraView: React.FC<Props> = ({ canViewFinancials }) => 
         <div className="bg-white rounded-2xl border border-[#DDDCD1] shadow-sm p-4 space-y-3">
           <div className="flex items-center gap-2">
             <DollarSign className="w-4 h-4 text-[#83A653]" />
-            <h3 className="text-sm font-black text-[#24382C]">Valuación Individual por Unidad de Acopio</h3>
+            <h3 className="text-sm font-black text-[#24382C]">
+              Valuación Individual por Unidad de Acopio ({moneda})
+            </h3>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
             {silos.map((s) => {
               const cot = pizarra.find((p) => p.cultivo === s.cultivo);
-              const valor = s.toneladasActuales * (cot?.precioUsdTn || 0);
+              const valorUsd = s.toneladasActuales * (cot?.precioUsdTn || 0);
               return (
                 <div
                   key={s.id}
@@ -269,12 +440,15 @@ export const ValuacionPizarraView: React.FC<Props> = ({ canViewFinancials }) => 
                     <span className="font-mono text-[10px] font-bold text-[#536747]">{s.codigo}</span>
                     <p className="text-xs font-bold text-[#24382C]">{s.nombre}</p>
                     <p className="text-[11px] text-[#74796D] font-mono">
-                      {s.toneladasActuales} tn {s.cultivo} × USD {(cot?.precioUsdTn || 0).toFixed(1)}
+                      {s.toneladasActuales} tn {s.cultivo} ×{' '}
+                      {moneda === 'USD'
+                        ? `USD ${(cot?.precioUsdTn || 0).toFixed(1)}`
+                        : `$ ${Math.round((cot?.precioUsdTn || 0) * tcActivo).toLocaleString('es-AR')}`}
                     </p>
                   </div>
                   <div className="text-right">
                     <span className="text-sm font-black font-mono text-[#38845A]">
-                      USD {valor.toLocaleString('es-AR', { maximumFractionDigits: 0 })}
+                      {formatMonto(valorUsd)}
                     </span>
                   </div>
                 </div>

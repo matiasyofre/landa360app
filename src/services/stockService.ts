@@ -26,15 +26,33 @@ import {
 
 const keyFor = (base: string, tenantId: string) => `landa360_m4_${base}_${tenantId || 'default'}`;
 
-// Cotizaciones base de referencia BCR Rosario (editables y actualizables por usuario)
+// Cotizaciones base iniciales de referencia (editables manualmente o sincronizables vía API)
 const DEFAULT_PIZARRA_BCR: Omit<CotizacionPizarra, 'id' | 'tenantId' | 'fechaCotizacion'>[] = [
-  { cultivo: 'Soja', precioUsdTn: 312.5, precioArsTn: 375000, variacionDiariaPct: 0.85, fuente: 'Pizarra BCR Rosario' },
-  { cultivo: 'Maíz', precioUsdTn: 194.0, precioArsTn: 232800, variacionDiariaPct: -0.40, fuente: 'Pizarra BCR Rosario' },
-  { cultivo: 'Trigo', precioUsdTn: 218.0, precioArsTn: 261600, variacionDiariaPct: 1.15, fuente: 'Pizarra BCR Rosario' },
-  { cultivo: 'Girasol', precioUsdTn: 345.0, precioArsTn: 414000, variacionDiariaPct: 0.30, fuente: 'Pizarra BCR Rosario' },
-  { cultivo: 'Sorgo', precioUsdTn: 182.0, precioArsTn: 218400, variacionDiariaPct: 0.00, fuente: 'Pizarra BCR Rosario' },
-  { cultivo: 'Cebada', precioUsdTn: 205.0, precioArsTn: 246000, variacionDiariaPct: -0.25, fuente: 'Pizarra BCR Rosario' },
+  { cultivo: 'Soja', precioUsdTn: 312.5, precioArsTn: 375000, variacionDiariaPct: 0, fuente: 'Referencia inicial (editable)' },
+  { cultivo: 'Maíz', precioUsdTn: 194.0, precioArsTn: 232800, variacionDiariaPct: 0, fuente: 'Referencia inicial (editable)' },
+  { cultivo: 'Trigo', precioUsdTn: 218.0, precioArsTn: 261600, variacionDiariaPct: 0, fuente: 'Referencia inicial (editable)' },
+  { cultivo: 'Girasol', precioUsdTn: 345.0, precioArsTn: 414000, variacionDiariaPct: 0, fuente: 'Referencia inicial (editable)' },
+  { cultivo: 'Sorgo', precioUsdTn: 182.0, precioArsTn: 218400, variacionDiariaPct: 0, fuente: 'Referencia inicial (editable)' },
+  { cultivo: 'Cebada', precioUsdTn: 205.0, precioArsTn: 246000, variacionDiariaPct: 0, fuente: 'Referencia inicial (editable)' },
 ];
+
+export interface TipoCambioResumen {
+  oficialBna: number;
+  mayorista: number;
+  mepBolsa: number;
+  enVivo: boolean;
+  fuente: string;
+  fechaActualizacion: string;
+}
+
+const DEFAULT_TC: TipoCambioResumen = {
+  oficialBna: 1200,
+  mayorista: 1180,
+  mepBolsa: 1250,
+  enVivo: false,
+  fuente: 'Referencia local (offline)',
+  fechaActualizacion: new Date().toISOString(),
+};
 
 // ==============================================================================
 // MOTORES DE CÁLCULO PUROS (FN-4.1, FN-4.2, FN-4.3, FN-4.5)
@@ -326,16 +344,67 @@ export const stockService = {
     return inicial;
   },
 
+  async obtenerTipoCambioEnVivo(tenantId: string): Promise<TipoCambioResumen> {
+    const storageKey = keyFor('tipo_cambio', tenantId);
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000);
+      const res = await fetch('https://dolarapi.com/v1/dolares', { signal: controller.signal });
+      clearTimeout(timeoutId);
+
+      if (res.ok) {
+        const data: Array<{ casa: string; venta?: number; compra?: number; fechaActualizacion?: string }> =
+          await res.json();
+        const oficial = data.find((d) => d.casa === 'oficial');
+        const mayorista = data.find((d) => d.casa === 'mayorista');
+        const bolsa = data.find((d) => d.casa === 'bolsa');
+
+        const resumen: TipoCambioResumen = {
+          oficialBna: Number(oficial?.venta || oficial?.compra || DEFAULT_TC.oficialBna),
+          mayorista: Number(mayorista?.venta || mayorista?.compra || oficial?.compra || DEFAULT_TC.mayorista),
+          mepBolsa: Number(bolsa?.venta || bolsa?.compra || DEFAULT_TC.mepBolsa),
+          enVivo: true,
+          fuente: 'DolarAPI.com (En vivo)',
+          fechaActualizacion: oficial?.fechaActualizacion || new Date().toISOString(),
+        };
+        localStorage.setItem(storageKey, JSON.stringify(resumen));
+        return resumen;
+      }
+    } catch (err) {
+      console.warn('No se pudo conectar a DolarAPI, usando último TC guardado:', err);
+    }
+
+    const cached = localStorage.getItem(storageKey);
+    if (cached) {
+      try {
+        return { ...JSON.parse(cached), enVivo: false, fuente: 'Último TC en caché (offline)' };
+      } catch {}
+    }
+    return DEFAULT_TC;
+  },
+
   async actualizarCotizacionPizarra(
     tenantId: string,
     cultivo: CultivoGrano,
-    precioUsdTn: number,
+    valorIngresado: number,
     tipoCambioArs: number = 1200,
+    monedaIngreso: 'USD' | 'ARS' = 'USD',
     variacionDiariaPct?: number
   ): Promise<CotizacionPizarra[]> {
     const lista = await this.obtenerPizarra(tenantId);
     const now = new Date().toISOString();
     const existente = lista.find((c) => c.cultivo === cultivo);
+    const tcSeguro = tipoCambioArs > 0 ? tipoCambioArs : 1200;
+
+    const precioUsdTn =
+      monedaIngreso === 'USD'
+        ? Number(valorIngresado.toFixed(2))
+        : Number((valorIngresado / tcSeguro).toFixed(2));
+    const precioArsTn =
+      monedaIngreso === 'ARS'
+        ? Number(valorIngresado.toFixed(0))
+        : Number((valorIngresado * tcSeguro).toFixed(0));
+
     const varPct =
       variacionDiariaPct !== undefined
         ? variacionDiariaPct
@@ -347,10 +416,10 @@ export const stockService = {
       id: existente?.id || crypto.randomUUID(),
       tenantId,
       cultivo,
-      precioUsdTn: Number(precioUsdTn),
-      precioArsTn: Number((precioUsdTn * tipoCambioArs).toFixed(0)),
+      precioUsdTn,
+      precioArsTn,
       variacionDiariaPct: varPct,
-      fuente: 'Pizarra BCR Rosario',
+      fuente: 'Ajuste manual usuario',
       fechaCotizacion: now,
     };
 
@@ -383,21 +452,88 @@ export const stockService = {
     return next;
   },
 
-  async sincronizarCierreDiarioBCR(tenantId: string, tipoCambioArs: number = 1200): Promise<CotizacionPizarra[]> {
-    const lista = await this.obtenerPizarra(tenantId);
+  async sincronizarCierreDiarioBCR(
+    tenantId: string
+  ): Promise<{
+    pizarra: CotizacionPizarra[];
+    tipoCambio: TipoCambioResumen;
+    pizarraEnVivo: boolean;
+    mensaje: string;
+  }> {
+    const [lista, tipoCambio] = await Promise.all([
+      this.obtenerPizarra(tenantId),
+      this.obtenerTipoCambioEnVivo(tenantId),
+    ]);
     const now = new Date().toISOString();
-    // Simula sincronización con variación realista de cierre de rueda BCR (-1.2% a +1.5%)
-    const actualizada = lista.map((c) => {
-      const deltaPct = Number(((Math.random() * 2.4 - 1.0)).toFixed(2));
-      const nuevoUsd = Number((c.precioUsdTn * (1 + deltaPct / 100)).toFixed(2));
-      return {
+    let pizarraEnVivo = false;
+    let actualizada = lista;
+    let mensaje = '';
+
+    // 1. Intentar traer Pizarra Rosario real en JSON (granos.ar wrapper abierto)
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000);
+      const res = await fetch('https://granosar.lfcaucino.workers.dev/api/v1/pizarra', {
+        signal: controller.signal,
+      });
+      clearTimeout(timeoutId);
+
+      if (res.ok) {
+        const json = await res.json();
+        const granos = json?.granos || json?.data || {};
+        const tcPizarra = Number(json?.tipo_cambio_bna_divisas || tipoCambio.oficialBna || 1200);
+
+        const mapaClaves: Record<CultivoGrano, string> = {
+          Soja: 'soja',
+          Maíz: 'maiz',
+          Trigo: 'trigo',
+          Girasol: 'girasol',
+          Sorgo: 'sorgo',
+          Cebada: 'cebada',
+        };
+
+        let huboAlgunDato = false;
+        actualizada = lista.map((c) => {
+          const entry = granos[mapaClaves[c.cultivo]];
+          if (entry && (entry.ars_tn || entry.usd_tn)) {
+            huboAlgunDato = true;
+            const ars = Number(entry.ars_tn || (Number(entry.usd_tn) * tcPizarra));
+            const usd = Number(entry.usd_tn || (ars / tcPizarra));
+            const varPct = Number(entry.variacion_pct_vs_rueda_anterior || 0);
+            return {
+              ...c,
+              precioUsdTn: Number(usd.toFixed(2)),
+              precioArsTn: Number(ars.toFixed(0)),
+              variacionDiariaPct: Number(varPct.toFixed(2)),
+              fuente: 'Pizarra BCR en vivo',
+              fechaCotizacion: json?.fecha ? new Date(json.fecha).toISOString() : now,
+            };
+          }
+          return {
+            ...c,
+            precioArsTn: Number((c.precioUsdTn * tipoCambio.oficialBna).toFixed(0)),
+          };
+        });
+
+        if (huboAlgunDato) {
+          pizarraEnVivo = true;
+          mensaje = `Pizarra BCR y Tipo de Cambio (${tipoCambio.enVivo ? 'DolarAPI' : 'TC Pizarra'}) sincronizados en vivo.`;
+        }
+      }
+    } catch (err) {
+      console.warn('Endpoint externo Pizarra BCR no disponible, manteniendo valores vigentes sin simular:', err);
+    }
+
+    // 2. Si el feed de granos no respondió, NO inventamos precios random: solo recalculamos ARS con el TC real
+    if (!pizarraEnVivo) {
+      actualizada = lista.map((c) => ({
         ...c,
-        precioUsdTn: nuevoUsd,
-        precioArsTn: Number((nuevoUsd * tipoCambioArs).toFixed(0)),
-        variacionDiariaPct: deltaPct,
-        fechaCotizacion: now,
-      };
-    });
+        precioArsTn: Number((c.precioUsdTn * tipoCambio.oficialBna).toFixed(0)),
+      }));
+      mensaje = tipoCambio.enVivo
+        ? `Tipo de cambio actualizado en vivo desde DolarAPI (Oficial $${tipoCambio.oficialBna.toLocaleString('es-AR')} / MEP $${tipoCambio.mepBolsa.toLocaleString('es-AR')}). El feed público de granos no respondió; se conservan tus valores de pizarra editables.`
+        : 'Sin conexión a APIs externas: se mantienen las cotizaciones guardadas localmente (podés editarlas manualmente con el lápiz).';
+    }
 
     if (isValidUUID(tenantId)) {
       for (const item of actualizada) {
@@ -411,7 +547,7 @@ export const stockService = {
               precio_ars_tn: item.precioArsTn,
               variacion_diaria_pct: item.variacionDiariaPct,
               fuente: item.fuente,
-              fecha_cotizacion: now,
+              fecha_cotizacion: item.fechaCotizacion,
               updated_at: now,
             },
             { onConflict: 'tenant_id,cultivo' }
@@ -421,7 +557,7 @@ export const stockService = {
     }
 
     localStorage.setItem(keyFor('pizarra', tenantId), JSON.stringify(actualizada));
-    return actualizada;
+    return { pizarra: actualizada, tipoCambio, pizarraEnVivo, mensaje };
   },
 
   // --------------------------------------------------------------------------
