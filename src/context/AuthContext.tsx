@@ -52,7 +52,10 @@ const ROLES_PREDETERMINADOS = (tenantId: string): Rol[] => [
       'fn_2_3_receta_labor',
       'fn_2_4_emision_ot',
       'fn_2_5_cierre_labor',
-      'fn_4_1_stock_galpon',
+      'fn_4_1_silos_bolsas',
+      'fn_4_3_movimientos_cereal',
+      'fn_4_4_galpon_insumos',
+      'fn_4_6_alertas_reposicion',
       'fn_6_1_pluviometro',
       'fn_7_1_dashboard_ejecutivo'
     ]
@@ -68,7 +71,9 @@ const ROLES_PREDETERMINADOS = (tenantId: string): Rol[] => [
       'fn_3_1_inventario_hacienda',
       'fn_3_2_potreros_ev',
       'fn_3_3_pesadas_rfid',
-      'fn_4_1_stock_galpon',
+      'fn_4_1_silos_bolsas',
+      'fn_4_3_movimientos_cereal',
+      'fn_4_4_galpon_insumos',
       'fn_6_1_pluviometro',
       'fn_6_2_maquinaria_service'
     ]
@@ -81,7 +86,9 @@ const ROLES_PREDETERMINADOS = (tenantId: string): Rol[] => [
     esSistema: true,
     funcionesIds: [
       'fn_1_3_privacidad_precios',
-      'fn_4_1_stock_ppp',
+      'fn_4_2_valuacion_pizarra',
+      'fn_4_5_ppp_insumos',
+      'fn_4_7_auditoria_galpon',
       'fn_5_1_caja_bimonetaria',
       'fn_5_2_ocr_facturas',
       'fn_5_3_cheques_cartera',

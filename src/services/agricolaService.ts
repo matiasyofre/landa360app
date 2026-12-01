@@ -696,6 +696,7 @@ export const agricolaService = {
     }
 
     const actuales = await this.obtenerOTs(tenantId);
+    const otObjetivo = actuales.find(o => o.id === otId);
     const actualizadas = actuales.map(o => {
       if (o.id === otId) {
         return {
@@ -708,6 +709,24 @@ export const agricolaService = {
       return o;
     });
     localStorage.setItem(LOCAL_STORAGE_OTS, JSON.stringify(actualizadas));
+
+    // Integración cruzada M2 -> M4 (FN-4.4 & FN-4.5): Descuento automático de galpón a PPP vigente
+    // Se ejecuta de forma no-bloqueante para mantener retrocompatibilidad con stage
+    if (cierre.insumosConsumidos && cierre.insumosConsumidos.length > 0) {
+      try {
+        const { stockService } = await import('./stockService');
+        await stockService.descontarPorCierreOT(
+          tenantId,
+          otId,
+          otObjetivo?.numeroOt || otId,
+          cierre.fechaCierre,
+          cierre.insumosConsumidos
+        );
+      } catch (err) {
+        console.warn('Descuento automático M4 omitido (no bloqueante):', err);
+      }
+    }
+
     return true;
   },
 
