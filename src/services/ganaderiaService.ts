@@ -440,13 +440,19 @@ export const ganaderiaService = {
     const orig = potreros.find(p => p.id === mov.potrero_origen_id);
     const dest = potreros.find(p => p.id === mov.potrero_destino_id);
     const rod = rodeos.find(r => r.id === mov.rodeo_id);
+    const origNombre = mov.potrero_origen_id === 'corral'
+      ? 'Corral / Manga'
+      : (orig ? orig.nombre : 'Sin especificar');
+    const destNombre = mov.potrero_destino_id === 'corral'
+      ? 'Corral / Manga'
+      : (dest ? dest.nombre : 'Destino');
 
     const nuevo: MovimientoHacienda = {
       ...mov,
       id: `mov-${Date.now()}`,
       fecha: new Date().toISOString(),
-      potrero_origen_nombre: orig ? orig.nombre : 'Sin especificar',
-      potrero_destino_nombre: dest ? dest.nombre : 'Destino',
+      potrero_origen_nombre: origNombre,
+      potrero_destino_nombre: destNombre,
       rodeo_nombre: rod ? rod.nombre : 'Rodeo',
     };
 
@@ -458,7 +464,9 @@ export const ganaderiaService = {
     const rodeoIdx = rodeosActuales.findIndex(r => r.id === mov.rodeo_id);
     if (rodeoIdx >= 0) {
       rodeosActuales[rodeoIdx].potrero_id = mov.potrero_destino_id;
-      rodeosActuales[rodeoIdx].potrero_nombre = dest ? dest.nombre : undefined;
+      rodeosActuales[rodeoIdx].potrero_nombre = mov.potrero_destino_id === 'corral'
+        ? 'Corral / Manga'
+        : (dest ? dest.nombre : undefined);
       localStorage.setItem(tenantStorageKey(STORAGE_KEY_RODEOS), JSON.stringify(rodeosActuales));
     }
 
@@ -469,7 +477,9 @@ export const ganaderiaService = {
         return {
           ...a,
           potrero_id: mov.potrero_destino_id,
-          potrero_nombre: dest ? dest.nombre : a.potrero_nombre
+          potrero_nombre: mov.potrero_destino_id === 'corral'
+            ? 'Corral / Manga'
+            : (dest ? dest.nombre : a.potrero_nombre)
         };
       }
       return a;

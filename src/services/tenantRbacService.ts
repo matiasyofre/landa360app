@@ -52,14 +52,18 @@ export const tenantService = {
         perfilProductivo: input.perfilProductivo
       };
 
-      // Registrar en audit_log inmutable
-      await supabase.from('audit_log').insert({
-        tenant_id: tenant.id,
-        tabla_afectada: 'tenants',
-        registro_id: tenant.id,
-        accion: 'INSERT',
-        valores_nuevos: tenant
-      });
+      // Registrar en audit_log inmutable (no bloqueante si el trigger de BD ya lo registra)
+      try {
+        await supabase.from('audit_log').insert({
+          tenant_id: tenant.id,
+          tabla_afectada: 'tenants',
+          registro_id: tenant.id,
+          accion: 'INSERT',
+          valores_nuevos: tenant
+        });
+      } catch (auditErr) {
+        console.warn('Registro manual en audit_log omitido:', auditErr);
+      }
 
       return { data: tenant, error: null };
     } catch (err: unknown) {
@@ -148,8 +152,8 @@ export const rbacService = {
     try {
       const nuevoRolId =
         typeof crypto !== 'undefined' && crypto.randomUUID
-          ? `rol_${crypto.randomUUID().slice(0, 8)}`
-          : `rol_${Date.now()}`;
+          ? crypto.randomUUID()
+          : `00000000-0000-4000-8000-${String(Date.now()).slice(-12).padStart(12, '0')}`;
 
       const { data: rol, error: rolError } = await supabase
         .from('roles')
@@ -194,7 +198,9 @@ export const rbacService = {
    * FN-1.2: Actualiza las funciones asignadas a un rol
    */
   async actualizarFuncionesDeRol(tenantId: string, rolId: string, nuevasFuncionesIds: string[]): Promise<boolean> {
-    if (!isValidUUID(tenantId)) return true;
+    // Roles predeterminados locales (ej. rol_capataz, rol_dueno) no son UUID en Supabase:
+    // se persisten localmente en AuthContext sin disparar 400 contra PostgreSQL.
+    if (!isValidUUID(tenantId) || !isValidUUID(rolId)) return true;
     try {
       // 1. Eliminar asignaciones previas
       await supabase

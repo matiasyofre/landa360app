@@ -231,6 +231,8 @@ export const LotesCatastroView: React.FC = () => {
         {
           campanaId: campanaSeleccionadaId,
           cultivoId: formLote.cultivoId || undefined,
+          cultivoNombre: cultivo?.nombre,
+          cultivoColor: cultivo?.colorHex,
           nombre: formLote.nombre,
           superficieHa: Number(formLote.superficieHa),
           aptitud: formLote.aptitud,
@@ -430,7 +432,11 @@ export const LotesCatastroView: React.FC = () => {
             </div>
 
             <div className="space-y-2.5 overflow-y-auto max-h-[400px] pr-1 flex-1">
-              {lotes.map((lote) => (
+              {lotes.map((lote) => {
+                const cultivoMatch = cultivos.find(c => c.id === lote.cultivoId);
+                const cultivoLabel = lote.cultivoNombre || cultivoMatch?.nombre || 'Barbecho';
+                const cultivoColor = lote.colorHex || lote.cultivoColor || cultivoMatch?.colorHex || '#83A653';
+                return (
                 <div
                   key={lote.id}
                   onClick={() => enfocarLoteEnMapa(lote)}
@@ -440,8 +446,8 @@ export const LotesCatastroView: React.FC = () => {
                     <div className="flex items-center gap-2.5">
                       <span
                         className="w-4 h-4 rounded-full flex-shrink-0 border border-black/10 shadow-sm"
-                        style={{ backgroundColor: lote.colorHex || lote.cultivoColor || '#83A653' }}
-                        title={`Cultivo: ${lote.cultivoNombre || 'Sin asignar'}`}
+                        style={{ backgroundColor: cultivoColor }}
+                        title={`Cultivo: ${cultivoLabel}`}
                       />
                       <div>
                         <h4 className="text-xs font-bold text-campo-texto group-hover:text-campo-bosque">
@@ -449,7 +455,7 @@ export const LotesCatastroView: React.FC = () => {
                         </h4>
                         <div className="flex items-center gap-2 text-[10px] text-campo-muted mt-0.5">
                           <span className="font-semibold text-campo-oliva">
-                            {lote.cultivoNombre || 'Barbecho'}
+                            {cultivoLabel}
                           </span>
                           <span>&bull;</span>
                           <span className="capitalize">{lote.aptitud}</span>
@@ -497,7 +503,8 @@ export const LotesCatastroView: React.FC = () => {
                     </div>
                   </div>
                 </div>
-              ))}
+                );
+              })}
 
               {lotes.length === 0 && (
                 <div className="text-center py-16 text-campo-muted text-xs border border-dashed border-campo-borde rounded-xl">

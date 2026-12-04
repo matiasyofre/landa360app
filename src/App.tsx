@@ -57,7 +57,7 @@ const ENABLED_MODULES = resolveEnabledModules();
 const isModuleEnabled = (m: ModuleKey) => ENABLED_MODULES.includes(m);
 
 function DashboardView() {
-  const { user, setUser, tenant, rolActivo, cambiarRolActivo, roles, logout } = useAuth();
+  const { user, setUser, tenant, rolActivo, cambiarRolActivo, roles, puedeVerPrecios, logout } = useAuth();
   const [showWizard, setShowWizard] = useState(false);
   const [moduloActivo, setModuloActivo] = useState<ModuleKey>(
     ENABLED_MODULES[ENABLED_MODULES.length - 1] ?? 'M1'
@@ -265,52 +265,28 @@ function DashboardView() {
         {/* VISTAS DEL MÓDULO 6: CLIMA, LLUVIAS & MAQUINARIA (8 FUNCIONES)     */}
         {/* ================================================================== */}
         {moduloActivo === 'M6' && isModuleEnabled('M6') && (
-          <ModuloClimaMaquinariaHub
-            canViewFinancials={
-              Boolean(rolActivo?.funcionesIds?.includes('fn_1_3_privacidad_precios')) &&
-              !rolActivo?.nombre.toLowerCase().includes('capataz') &&
-              !rolActivo?.nombre.toLowerCase().includes('contratista')
-            }
-          />
+          <ModuloClimaMaquinariaHub canViewFinancials={puedeVerPrecios} />
         )}
 
         {/* ================================================================== */}
         {/* VISTAS DEL MÓDULO 5: FINANZAS BIMONETARIAS & OCR (8 FUNCIONES)     */}
         {/* ================================================================== */}
         {moduloActivo === 'M5' && isModuleEnabled('M5') && (
-          <ModuloFinanzasHub
-            canViewFinancials={
-              Boolean(rolActivo?.funcionesIds?.includes('fn_1_3_privacidad_precios')) &&
-              !rolActivo?.nombre.toLowerCase().includes('capataz') &&
-              !rolActivo?.nombre.toLowerCase().includes('contratista')
-            }
-          />
+          <ModuloFinanzasHub canViewFinancials={puedeVerPrecios} />
         )}
 
         {/* ================================================================== */}
         {/* VISTAS DEL MÓDULO 4: STOCK DE GRANOS & GALPÓN (7 FUNCIONALIDADES)  */}
         {/* ================================================================== */}
         {moduloActivo === 'M4' && isModuleEnabled('M4') && (
-          <ModuloStockHub
-            canViewFinancials={
-              Boolean(rolActivo?.funcionesIds?.includes('fn_1_3_privacidad_precios')) &&
-              !rolActivo?.nombre.toLowerCase().includes('capataz') &&
-              !rolActivo?.nombre.toLowerCase().includes('contratista')
-            }
-          />
+          <ModuloStockHub canViewFinancials={puedeVerPrecios} />
         )}
 
         {/* ================================================================== */}
         {/* VISTAS DEL MÓDULO 3: GANADERÍA & RFID (9 FUNCIONALIDADES)          */}
         {/* ================================================================== */}
         {moduloActivo === 'M3' && isModuleEnabled('M3') && (
-          <ModuloGanaderoHub
-            canViewFinancials={
-              Boolean(rolActivo?.funcionesIds?.includes('fn_1_3_privacidad_precios')) &&
-              !rolActivo?.nombre.toLowerCase().includes('capataz') &&
-              !rolActivo?.nombre.toLowerCase().includes('contratista')
-            }
-          />
+          <ModuloGanaderoHub canViewFinancials={puedeVerPrecios} />
         )}
 
         {/* ================================================================== */}
