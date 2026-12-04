@@ -55,21 +55,41 @@ export const MapaInteractivoPotreros: React.FC<Props> = ({
   // Motivo rápido del movimiento
   const [motivoMovimiento, setMotivoMovimiento] = useState<string>('Rotación de pasturas');
 
+  const UNDO_STORAGE_KEY = 'landa360_m3_last_undo';
+
   // Notificación de éxito y último movimiento con capacidad de Deshacer (Undo)
+  // Persistido en sessionStorage para sobrevivir al remount de ModuloGanaderoHub
+  const readStoredUndo = () => {
+    try {
+      const raw = sessionStorage.getItem(UNDO_STORAGE_KEY);
+      if (!raw) return null;
+      return JSON.parse(raw) as {
+        mensaje: string;
+        rodeoId: string;
+        rodeoNombre: string;
+        potreroPrevioId: string;
+        potreroNuevoId: string;
+        cabezas: number;
+      };
+    } catch {
+      return null;
+    }
+  };
+
   const [toastExito, setToastExito] = useState<{
     mensaje: string;
     rodeoId: string;
     potreroPrevioId: string;
     potreroNuevoId: string;
     cabezas: number;
-  } | null>(null);
+  } | null>(() => readStoredUndo());
   const [ultimoMovimiento, setUltimoMovimiento] = useState<{
     rodeoId: string;
     rodeoNombre: string;
     potreroPrevioId: string;
     potreroNuevoId: string;
     cabezas: number;
-  } | null>(null);
+  } | null>(() => readStoredUndo());
 
   // Animación activa (id del rodeo que acaba de moverse para spring anim)
   const [animatingRodeoId, setAnimatingRodeoId] = useState<string | null>(null);
@@ -215,19 +235,20 @@ export const MapaInteractivoPotreros: React.FC<Props> = ({
     setAnimatingRodeoId(rodeo.rodeoId);
     setTimeout(() => setAnimatingRodeoId(null), 1200);
 
-    // Guardar historial de Undo y mostrar Toast de confirmación
+    // Guardar historial de Undo (en estado + sessionStorage) y mostrar Toast de confirmación
     const movInfo = {
+      mensaje: `✓ ${rodeo.nombre} ahora en ${destinoNombre}. Quedó en el historial.`,
       rodeoId: rodeo.rodeoId,
       rodeoNombre: rodeo.nombre,
       potreroPrevioId: rodeo.origenPotreroId,
       potreroNuevoId: potreroDestinoId,
       cabezas: rodeo.cabezas
     };
+    try {
+      sessionStorage.setItem(UNDO_STORAGE_KEY, JSON.stringify(movInfo));
+    } catch {}
     setUltimoMovimiento(movInfo);
-    setToastExito({
-      mensaje: `✓ ${rodeo.nombre} ahora en ${destinoNombre}. Quedó en el historial.`,
-      ...movInfo
-    });
+    setToastExito(movInfo);
 
     // Reset de selecciones
     setRodeoSeleccionado(null);
@@ -254,6 +275,9 @@ export const MapaInteractivoPotreros: React.FC<Props> = ({
       responsable: 'Operador de Campo'
     });
 
+    try {
+      sessionStorage.removeItem(UNDO_STORAGE_KEY);
+    } catch {}
     setToastExito(null);
     setUltimoMovimiento(null);
     onDataChanged();
