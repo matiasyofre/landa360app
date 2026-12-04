@@ -148,8 +148,8 @@ export function ExportBackupButton() {
         await supabase.from('audit_log').insert({
           tenant_id: tenant.id,
           tabla_afectada: 'sistema',
-          accion: 'EXPORTACION_BACKUP_COMPLETO',
-          valores_nuevos: { archivo: filename, modulos: ['M1', 'M2', 'M3', 'M4', 'M5'], fecha: new Date().toISOString() }
+          accion: 'EXPORT_BACKUP',
+          valores_nuevos: { archivo: filename, modulos: ['M1', 'M2', 'M3'], fecha: new Date().toISOString() }
         });
       }
 

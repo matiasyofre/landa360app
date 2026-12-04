@@ -58,7 +58,7 @@ const ENABLED_MODULES = resolveEnabledModules();
 const isModuleEnabled = (mod: ModuleKey) => ENABLED_MODULES.includes(mod);
 
 function DashboardView() {
-  const { user, setUser, tenant, rolActivo, cambiarRolActivo, roles, logout } = useAuth();
+  const { user, setUser, tenant, rolActivo, cambiarRolActivo, roles, puedeVerPrecios, logout } = useAuth();
   const [showWizard, setShowWizard] = useState(false);
   const [moduloActivo, setModuloActivo] = useState<ModuleKey>(
     ENABLED_MODULES[ENABLED_MODULES.length - 1] ?? 'M1'
@@ -253,39 +253,21 @@ function DashboardView() {
         {/* VISTAS DEL MÓDULO 5: FINANZAS BIMONETARIAS & OCR (8 FUNCIONES)     */}
         {/* ================================================================== */}
         {isModuleEnabled('M5') && moduloActivo === 'M5' && (
-          <ModuloFinanzasHub
-            canViewFinancials={
-              Boolean(rolActivo?.funcionesIds?.includes('fn_1_3_privacidad_precios')) &&
-              !rolActivo?.nombre.toLowerCase().includes('capataz') &&
-              !rolActivo?.nombre.toLowerCase().includes('contratista')
-            }
-          />
+          <ModuloFinanzasHub canViewFinancials={puedeVerPrecios} />
         )}
 
         {/* ================================================================== */}
         {/* VISTAS DEL MÓDULO 4: STOCK DE GRANOS & GALPÓN (7 FUNCIONALIDADES)  */}
         {/* ================================================================== */}
         {isModuleEnabled('M4') && moduloActivo === 'M4' && (
-          <ModuloStockHub
-            canViewFinancials={
-              Boolean(rolActivo?.funcionesIds?.includes('fn_1_3_privacidad_precios')) &&
-              !rolActivo?.nombre.toLowerCase().includes('capataz') &&
-              !rolActivo?.nombre.toLowerCase().includes('contratista')
-            }
-          />
+          <ModuloStockHub canViewFinancials={puedeVerPrecios} />
         )}
 
         {/* ================================================================== */}
         {/* VISTAS DEL MÓDULO 3: GANADERÍA & RFID (9 FUNCIONALIDADES)          */}
         {/* ================================================================== */}
         {isModuleEnabled('M3') && moduloActivo === 'M3' && (
-          <ModuloGanaderoHub
-            canViewFinancials={
-              Boolean(rolActivo?.funcionesIds?.includes('fn_1_3_privacidad_precios')) &&
-              !rolActivo?.nombre.toLowerCase().includes('capataz') &&
-              !rolActivo?.nombre.toLowerCase().includes('contratista')
-            }
-          />
+          <ModuloGanaderoHub canViewFinancials={puedeVerPrecios} />
         )}
 
         {/* ================================================================== */}

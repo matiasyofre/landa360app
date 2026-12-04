@@ -186,16 +186,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Inicializar o sincronizar roles del tenant
   const recargarRoles = async () => {
     if (!tenant) return;
+    const localKey = `landa360_roles_${tenant.id}`;
     try {
       if (isValidUUID(tenant.id)) {
         const dbRoles = await rbacService.obtenerRoles(tenant.id);
         if (dbRoles && dbRoles.length > 0) {
           setRoles(dbRoles);
+          localStorage.setItem(localKey, JSON.stringify(dbRoles));
+          return;
+        }
+      }
+      const savedLocal = localStorage.getItem(localKey);
+      if (savedLocal) {
+        const parsed = JSON.parse(savedLocal);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setRoles(parsed);
           return;
         }
       }
       setRoles(ROLES_PREDETERMINADOS(tenant.id));
     } catch {
+      const savedLocal = localStorage.getItem(localKey);
+      if (savedLocal) {
+        try {
+          const parsed = JSON.parse(savedLocal);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setRoles(parsed);
+            return;
+          }
+        } catch {}
+      }
       setRoles(ROLES_PREDETERMINADOS(tenant.id));
     }
   };
@@ -213,20 +233,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const rolActivo = roles.find((r) => r.id === rolActivoId) || roles[0] || null;
   const funcionesActivas = rolActivo ? rolActivo.funcionesIds : [];
-  const esRolOperativoRestringido = Boolean(
-    rolActivo?.nombre?.toLowerCase().includes('capataz') ||
-    rolActivo?.nombre?.toLowerCase().includes('contratista')
-  );
   const esAdmin = Boolean(
     rolActivo?.id === 'rol_dueno' ||
     rolActivo?.nombre?.toLowerCase().includes('dueño') ||
     rolActivo?.nombre?.toLowerCase().includes('administrador')
   );
 
-  // FN-1.3: Matriz de Privacidad Estricta (respeta simulación en vivo de rol activo)
+  // FN-1.3: Matriz de Privacidad Estricta (respeta simulación y toggle en vivo de fn_1_3_privacidad_precios)
   const puedeVerPrecios = Boolean(
-    !esRolOperativoRestringido &&
-    (esAdmin || funcionesActivas.includes('fn_1_3_privacidad_precios'))
+    funcionesActivas.includes('fn_1_3_privacidad_precios')
   );
 
   const cambiarRolActivo = (rolId: string) => {
@@ -247,7 +262,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       funcionesIds
     };
 
-    setRoles((prev) => [...prev, nuevoRol]);
+    setRoles((prev) => {
+      const next = [...prev, nuevoRol];
+      localStorage.setItem(`landa360_roles_${tenant.id}`, JSON.stringify(next));
+      return next;
+    });
     setRolActivoId(nuevoRol.id);
     return nuevoRol;
   };
@@ -255,9 +274,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const actualizarFuncionesRol = async (rolId: string, funcionesIds: string[]): Promise<boolean> => {
     if (!tenant) return false;
 
-    setRoles((prev) =>
-      prev.map((r) => (r.id === rolId ? { ...r, funcionesIds } : r))
-    );
+    setRoles((prev) => {
+      const next = prev.map((r) => (r.id === rolId ? { ...r, funcionesIds } : r));
+      localStorage.setItem(`landa360_roles_${tenant.id}`, JSON.stringify(next));
+      return next;
+    });
 
     return await rbacService.actualizarFuncionesDeRol(tenant.id, rolId, funcionesIds);
   };

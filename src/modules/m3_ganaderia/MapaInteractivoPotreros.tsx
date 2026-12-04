@@ -55,10 +55,17 @@ export const MapaInteractivoPotreros: React.FC<Props> = ({
   // Motivo rápido del movimiento
   const [motivoMovimiento, setMotivoMovimiento] = useState<string>('Rotación de pasturas');
 
-  // Notificación de éxito con capacidad de Deshacer (Undo)
+  // Notificación de éxito y último movimiento con capacidad de Deshacer (Undo)
   const [toastExito, setToastExito] = useState<{
     mensaje: string;
     rodeoId: string;
+    potreroPrevioId: string;
+    potreroNuevoId: string;
+    cabezas: number;
+  } | null>(null);
+  const [ultimoMovimiento, setUltimoMovimiento] = useState<{
+    rodeoId: string;
+    rodeoNombre: string;
     potreroPrevioId: string;
     potreroNuevoId: string;
     cabezas: number;
@@ -136,9 +143,9 @@ export const MapaInteractivoPotreros: React.FC<Props> = ({
           nombre: r.nombre,
           color: r.color_identificador || '#83A653',
           finalidad: r.finalidad || 'Cría',
-          cabezas: 30, // Estimado operativo
-          pesoPromedio: 360,
-          cargaEV: 30,
+          cabezas: 0,
+          pesoPromedio: 0,
+          cargaEV: 0,
           origenPotreroId: potreroId,
           origenPotreroNombre: potNombre
         });
@@ -158,11 +165,11 @@ export const MapaInteractivoPotreros: React.FC<Props> = ({
       .filter(r => !rodeosAsignados.has(r.id) && (!r.potrero_id || r.potrero_id === 'corral'))
       .map(r => {
         const anis = animales.filter(a => a.rodeo_id === r.id && a.estado === 'Activo');
-        const cab = anis.length > 0 ? anis.length : 25;
+        const cab = anis.length;
         const peso = anis.length > 0
           ? Math.round(anis.reduce((acc, a) => acc + a.peso_actual_kg, 0) / anis.length)
-          : 320;
-        const ev = anis.length > 0 ? anis.reduce((acc, a) => acc + (a.factor_ev || 1.0), 0) : cab;
+          : 0;
+        const ev = anis.length > 0 ? anis.reduce((acc, a) => acc + (a.factor_ev || 1.0), 0) : 0;
 
         return {
           rodeoId: r.id,
@@ -178,15 +185,17 @@ export const MapaInteractivoPotreros: React.FC<Props> = ({
       });
   };
 
-  // Ejecución del movimiento entre potreros
+  // Ejecución del movimiento entre potreros o de regreso a Corral / Manga
   const ejecutarMovimiento = (rodeo: RodeoEnPotrero, potreroDestinoId: string) => {
     if (rodeo.origenPotreroId === potreroDestinoId) {
       setRodeoSeleccionado(null);
       return;
     }
 
-    const potDest = potreros.find(p => p.id === potreroDestinoId);
-    if (!potDest) return;
+    const esCorralDestino = potreroDestinoId === 'corral';
+    const potDest = esCorralDestino ? null : potreros.find(p => p.id === potreroDestinoId);
+    if (!esCorralDestino && !potDest) return;
+    const destinoNombre = esCorralDestino ? 'Corral / Manga' : potDest!.nombre;
 
     // Disparar feedback sonoro
     playSoftChime();
@@ -206,13 +215,18 @@ export const MapaInteractivoPotreros: React.FC<Props> = ({
     setAnimatingRodeoId(rodeo.rodeoId);
     setTimeout(() => setAnimatingRodeoId(null), 1200);
 
-    // Mostrar Toast de confirmación con Deshacer
-    setToastExito({
-      mensaje: `✓ ${rodeo.nombre} ahora en ${potDest.nombre}. Quedó en el historial del potrero.`,
+    // Guardar historial de Undo y mostrar Toast de confirmación
+    const movInfo = {
       rodeoId: rodeo.rodeoId,
+      rodeoNombre: rodeo.nombre,
       potreroPrevioId: rodeo.origenPotreroId,
       potreroNuevoId: potreroDestinoId,
       cabezas: rodeo.cabezas
+    };
+    setUltimoMovimiento(movInfo);
+    setToastExito({
+      mensaje: `✓ ${rodeo.nombre} ahora en ${destinoNombre}. Quedó en el historial.`,
+      ...movInfo
     });
 
     // Reset de selecciones
@@ -226,8 +240,9 @@ export const MapaInteractivoPotreros: React.FC<Props> = ({
 
   // Deshacer el último movimiento
   const handleDeshacer = () => {
-    if (!toastExito) return;
-    const { rodeoId, potreroPrevioId, potreroNuevoId, cabezas } = toastExito;
+    const mov = toastExito || ultimoMovimiento;
+    if (!mov) return;
+    const { rodeoId, potreroPrevioId, potreroNuevoId, cabezas } = mov;
 
     ganaderiaService.registrarMovimiento({
       tenant_id: 'default',
@@ -240,6 +255,7 @@ export const MapaInteractivoPotreros: React.FC<Props> = ({
     });
 
     setToastExito(null);
+    setUltimoMovimiento(null);
     onDataChanged();
   };
 
@@ -270,7 +286,18 @@ export const MapaInteractivoPotreros: React.FC<Props> = ({
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {ultimoMovimiento && (
+            <button
+              onClick={handleDeshacer}
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-300 font-bold text-xs rounded-xl transition-colors"
+              title={`Revertir movimiento de ${ultimoMovimiento.rodeoNombre}`}
+            >
+              <Undo2 className="w-3.5 h-3.5" />
+              Deshacer último movimiento
+            </button>
+          )}
+
           {potreros.length === 0 && (
             <button
               onClick={handleCargarDemo}
@@ -292,47 +319,94 @@ export const MapaInteractivoPotreros: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* DOCK SUPERIOR: TROPAS EN CORRAL / MANGA (LISTAS PARA INGRESAR) */}
-      {rodeosEnCorral.length > 0 && (
-        <div className="my-4 p-3 bg-[#E9E5D9]/40 rounded-2xl border border-[#DDDCD1] flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-bold text-[#536747] uppercase tracking-wider flex items-center gap-1">
-              <Compass className="w-3.5 h-3.5 text-[#83A653]" />
-              Corral / Manga:
-            </span>
-            <span className="text-xs text-[#74796D]">
-              {rodeosEnCorral.length} tropas listas para ingresar a pastoreo
-            </span>
-          </div>
+      {/* DOCK SUPERIOR: TROPAS EN CORRAL / MANGA (BIDIRECCIONAL: ENTRADA Y REGRESO) */}
+      {(rodeosEnCorral.length > 0 || potreros.length > 0) && (() => {
+        const isCorralTarget =
+          (rodeoSeleccionado && rodeoSeleccionado.origenPotreroId !== 'corral') ||
+          (draggedRodeo && draggedRodeo.origenPotreroId !== 'corral');
+        const isCorralHovered = potreroDestinoHover === 'corral';
+        return (
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              if (draggedRodeo && draggedRodeo.origenPotreroId !== 'corral') {
+                setPotreroDestinoHover('corral');
+              }
+            }}
+            onDragLeave={() => {
+              if (potreroDestinoHover === 'corral') setPotreroDestinoHover(null);
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              if (draggedRodeo && draggedRodeo.origenPotreroId !== 'corral') {
+                ejecutarMovimiento(draggedRodeo, 'corral');
+              }
+            }}
+            onClick={() => {
+              if (rodeoSeleccionado && rodeoSeleccionado.origenPotreroId !== 'corral') {
+                ejecutarMovimiento(rodeoSeleccionado, 'corral');
+              }
+            }}
+            className={`my-4 p-3 rounded-2xl border flex flex-col md:flex-row items-start md:items-center justify-between gap-3 transition-all ${
+              isCorralHovered
+                ? 'border-2 border-[#83A653] bg-[#83A653]/15 shadow-md'
+                : isCorralTarget
+                ? 'border-2 border-dashed border-[#83A653] bg-[#83A653]/10 cursor-pointer'
+                : 'bg-[#E9E5D9]/40 border-[#DDDCD1]'
+            }`}
+          >
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-bold text-[#536747] uppercase tracking-wider flex items-center gap-1">
+                <Compass className="w-3.5 h-3.5 text-[#83A653]" />
+                Corral / Manga:
+              </span>
+              <span className="text-xs text-[#74796D]">
+                {isCorralTarget
+                  ? '👉 Tocá o soltá aquí para devolver el rodeo a Corral / Manga'
+                  : rodeosEnCorral.length > 0
+                  ? `${rodeosEnCorral.length} tropas listas para ingresar a pastoreo`
+                  : 'Sin tropas en corral (podés arrastrar o mover cualquier rodeo aquí)'}
+              </span>
+            </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {rodeosEnCorral.map(rod => {
-              const isSelected = rodeoSeleccionado?.rodeoId === rod.rodeoId;
-              return (
-                <div
-                  key={rod.rodeoId}
-                  draggable={true}
-                  onDragStart={() => setDraggedRodeo(rod)}
-                  onDragEnd={() => setDraggedRodeo(null)}
-                  onClick={() => setRodeoSeleccionado(isSelected ? null : rod)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition-all flex items-center gap-2 border shadow-sm ${
-                    isSelected
-                      ? 'bg-[#24382C] text-white border-[#24382C] scale-105 shadow-md ring-2 ring-[#83A653]'
-                      : 'bg-[#FFFFFF] text-[#24382C] border-[#DDDCD1] hover:border-[#83A653]'
-                  }`}
-                >
-                  <span
-                    className="w-2.5 h-2.5 rounded-full"
-                    style={{ backgroundColor: rod.color }}
-                  />
-                  <span>{rod.nombre}</span>
-                  <span className="text-[10px] opacity-75 font-mono">({rod.cabezas} cab.)</span>
-                </div>
-              );
-            })}
+            {rodeosEnCorral.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2">
+                {rodeosEnCorral.map(rod => {
+                  const isSelected = rodeoSeleccionado?.rodeoId === rod.rodeoId;
+                  return (
+                    <div
+                      key={rod.rodeoId}
+                      draggable={true}
+                      onDragStart={(e) => {
+                        e.dataTransfer.setData('text/plain', rod.rodeoId);
+                        e.dataTransfer.effectAllowed = 'move';
+                        setDraggedRodeo(rod);
+                      }}
+                      onDragEnd={() => setDraggedRodeo(null)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setRodeoSeleccionado(isSelected ? null : rod);
+                      }}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition-all flex items-center gap-2 border shadow-sm ${
+                        isSelected
+                          ? 'bg-[#24382C] text-white border-[#24382C] scale-105 shadow-md ring-2 ring-[#83A653]'
+                          : 'bg-[#FFFFFF] text-[#24382C] border-[#DDDCD1] hover:border-[#83A653]'
+                      }`}
+                    >
+                      <span
+                        className="w-2.5 h-2.5 rounded-full"
+                        style={{ backgroundColor: rod.color }}
+                      />
+                      <span>{rod.nombre}</span>
+                      <span className="text-[10px] opacity-75 font-mono">({rod.cabezas} cab.)</span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* ESTADO VACÍO SI NO HAY POTREROS REGISTRADOS */}
       {potreros.length === 0 ? (
@@ -460,6 +534,8 @@ export const MapaInteractivoPotreros: React.FC<Props> = ({
                           draggable={true}
                           onDragStart={e => {
                             e.stopPropagation();
+                            e.dataTransfer.setData('text/plain', rod.rodeoId);
+                            e.dataTransfer.effectAllowed = 'move';
                             setDraggedRodeo(rod);
                           }}
                           onDragEnd={() => setDraggedRodeo(null)}

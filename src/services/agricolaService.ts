@@ -1,4 +1,5 @@
 import { supabase } from '../config/supabase';
+import { isValidUUID } from './tenantRbacService';
 import { 
   Campana, 
   Cultivo, 
@@ -8,6 +9,8 @@ import {
   MargenBrutoLote, 
   CULTIVOS_SUGERIDOS_BASE 
 } from '../types/agricola';
+
+const DEFAULT_CAMPANA_UUID = '00000000-0000-4000-8000-000020252026';
 
 const LOCAL_STORAGE_CULTIVOS = 'landa360_param_cultivos';
 const LOCAL_STORAGE_CAMPANAS = 'landa360_param_campanas';
@@ -112,47 +115,57 @@ export const agricolaService = {
   // ==========================================================================
 
   async obtenerCampanas(tenantId: string): Promise<Campana[]> {
-    try {
-      const { data, error } = await supabase
-        .from('campanas')
-        .select('*')
-        .eq('tenant_id', tenantId)
-        .order('created_at', { ascending: false });
+    if (isValidUUID(tenantId)) {
+      try {
+        const { data, error } = await supabase
+          .from('campanas')
+          .select('*')
+          .eq('tenant_id', tenantId)
+          .order('created_at', { ascending: false });
 
-      if (error) throw error;
+        if (error) throw error;
 
-      if (data && data.length > 0) {
-        const campanas: Campana[] = data.map(item => ({
-          id: item.id,
-          tenantId: item.tenant_id,
-          nombre: item.nombre,
-          fechaInicio: item.fecha_inicio,
-          fechaFin: item.fecha_fin,
-          activa: item.activa,
-          createdAt: item.created_at
-        }));
-        setLocalItem(LOCAL_STORAGE_CAMPANAS, tenantId, campanas);
-        return campanas;
+        if (data && data.length > 0) {
+          const campanas: Campana[] = data.map(item => ({
+            id: item.id,
+            tenantId: item.tenant_id,
+            nombre: item.nombre,
+            fechaInicio: item.fecha_inicio,
+            fechaFin: item.fecha_fin,
+            activa: item.activa,
+            createdAt: item.created_at
+          }));
+          setLocalItem(LOCAL_STORAGE_CAMPANAS, tenantId, campanas);
+          return campanas;
+        }
+      } catch (err) {
+        console.warn('Fallo Supabase obtenerCampanas, usando fallback local:', err);
       }
-    } catch (err) {
-      console.warn('Fallo Supabase obtenerCampanas, usando fallback local:', err);
     }
 
     const local = getLocalItem(LOCAL_STORAGE_CAMPANAS, tenantId);
     if (local) {
       try {
-        return JSON.parse(local);
+        const parsed: Campana[] = JSON.parse(local);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          // Migrar ID legacy no-UUID ('default-campana-2025-2026') a UUID válido
+          const migradas = parsed.map(c =>
+            c.id === 'default-campana-2025-2026' ? { ...c, id: DEFAULT_CAMPANA_UUID } : c
+          );
+          return migradas;
+        }
       } catch {}
     }
 
     const defaultCampana: Campana = {
-      id: 'default-campana-2025-2026',
+      id: DEFAULT_CAMPANA_UUID,
       tenantId,
       nombre: 'Campaña 2025/2026',
       fechaInicio: '2025-07-01',
       fechaFin: '2026-06-30',
       activa: true
     };
+    setLocalItem(LOCAL_STORAGE_CAMPANAS, tenantId, [defaultCampana]);
     return [defaultCampana];
   },
 
@@ -230,33 +243,33 @@ export const agricolaService = {
   // ==========================================================================
 
   async obtenerCultivos(tenantId: string): Promise<Cultivo[]> {
-    try {
-      const { data, error } = await supabase
-        .from('cultivos')
-        .select('*')
-        .eq('tenant_id', tenantId)
-        .order('nombre', { ascending: true });
+    if (isValidUUID(tenantId)) {
+      try {
+        const { data, error } = await supabase
+          .from('cultivos')
+          .select('*')
+          .eq('tenant_id', tenantId)
+          .order('nombre', { ascending: true });
 
-      if (error) throw error;
+        if (error) throw error;
 
-      if (data && data.length > 0) {
-        const cultivos: Cultivo[] = data.map(item => ({
-          id: item.id,
-          tenantId: item.tenant_id,
-          nombre: item.nombre,
-          tipo: item.tipo,
-          colorHex: item.color_hex,
-          esActivo: item.es_activo,
-          descripcion: item.descripcion,
-          createdAt: item.created_at
-        }));
-        setLocalItem(LOCAL_STORAGE_CULTIVOS, tenantId, cultivos);
-        return cultivos;
-      } else {
-        return await this.sembrarCultivosIniciales(tenantId);
+        if (data && data.length > 0) {
+          const cultivos: Cultivo[] = data.map(item => ({
+            id: item.id,
+            tenantId: item.tenant_id,
+            nombre: item.nombre,
+            tipo: item.tipo,
+            colorHex: item.color_hex,
+            esActivo: item.es_activo,
+            descripcion: item.descripcion,
+            createdAt: item.created_at
+          }));
+          setLocalItem(LOCAL_STORAGE_CULTIVOS, tenantId, cultivos);
+          return cultivos;
+        }
+      } catch (err) {
+        console.warn('Fallo Supabase obtenerCultivos, usando fallback local:', err);
       }
-    } catch (err) {
-      console.warn('Fallo Supabase obtenerCultivos, usando fallback local:', err);
     }
 
     const local = getLocalItem(LOCAL_STORAGE_CULTIVOS, tenantId);
@@ -310,28 +323,49 @@ export const agricolaService = {
       descripcion: input.descripcion?.trim() || null
     };
 
-    try {
-      const { data, error } = await supabase.from('cultivos').insert(payload).select().single();
-      if (error) throw error;
-      const nuevo: Cultivo = {
-        id: data.id,
-        tenantId: data.tenant_id,
-        nombre: data.nombre,
-        tipo: data.tipo,
-        colorHex: data.color_hex,
-        esActivo: data.es_activo,
-        descripcion: data.descripcion,
-        createdAt: data.created_at
-      };
-      const actuales = await this.obtenerCultivos(tenantId);
-      setLocalItem(LOCAL_STORAGE_CULTIVOS, tenantId, [...actuales, nuevo]);
-      return nuevo;
-    } catch (err) {
-      const cultivoOffline: Cultivo = { id, tenantId, ...input, createdAt: new Date().toISOString() };
-      const actuales = await this.obtenerCultivos(tenantId);
-      setLocalItem(LOCAL_STORAGE_CULTIVOS, tenantId, [...actuales, cultivoOffline]);
-      return cultivoOffline;
+    const getLocalCultivos = async (): Promise<Cultivo[]> => {
+      const local = getLocalItem(LOCAL_STORAGE_CULTIVOS, tenantId);
+      if (local) {
+        try {
+          const parsed = JSON.parse(local);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        } catch {}
+      }
+      return await this.obtenerCultivos(tenantId);
+    };
+
+    if (isValidUUID(tenantId)) {
+      try {
+        const { data, error } = await supabase.from('cultivos').insert(payload).select().single();
+        if (error) throw error;
+        const nuevo: Cultivo = {
+          id: data.id,
+          tenantId: data.tenant_id,
+          nombre: data.nombre,
+          tipo: data.tipo,
+          colorHex: data.color_hex,
+          esActivo: data.es_activo,
+          descripcion: data.descripcion,
+          createdAt: data.created_at
+        };
+        const actuales = await getLocalCultivos();
+        setLocalItem(LOCAL_STORAGE_CULTIVOS, tenantId, [...actuales.filter(c => c.id !== nuevo.id), nuevo]);
+        return nuevo;
+      } catch (err) {
+        console.warn('Fallo Supabase crearCultivo (usando fallback local):', err);
+      }
     }
+
+    const cultivoOffline: Cultivo = {
+      id,
+      tenantId,
+      ...input,
+      nombre: input.nombre.trim(),
+      createdAt: new Date().toISOString()
+    };
+    const actuales = await getLocalCultivos();
+    setLocalItem(LOCAL_STORAGE_CULTIVOS, tenantId, [...actuales.filter(c => c.id !== id), cultivoOffline]);
+    return cultivoOffline;
   },
 
   async actualizarCultivo(tenantId: string, cultivoId: string, updates: Partial<Omit<Cultivo, 'id' | 'tenantId'>>): Promise<Cultivo | null> {
@@ -371,53 +405,72 @@ export const agricolaService = {
   // ==========================================================================
 
   async obtenerLotes(tenantId: string, campanaId?: string): Promise<Lote[]> {
-    try {
-      let query = supabase
-        .from('lotes')
-        .select(`
-          *,
-          cultivos (
-            nombre,
-            color_hex
-          )
-        `)
-        .eq('tenant_id', tenantId)
-        .order('nombre', { ascending: true });
+    const campanaFiltroValido = !campanaId || isValidUUID(campanaId);
+    if (isValidUUID(tenantId) && campanaFiltroValido) {
+      try {
+        let query = supabase
+          .from('lotes')
+          .select(`
+            *,
+            cultivos (
+              nombre,
+              color_hex
+            )
+          `)
+          .eq('tenant_id', tenantId)
+          .order('nombre', { ascending: true });
 
-      if (campanaId) {
-        query = query.eq('campana_id', campanaId);
+        if (campanaId) {
+          query = query.eq('campana_id', campanaId);
+        }
+
+        const { data, error } = await query;
+        if (error) throw error;
+
+        if (data && data.length > 0) {
+          const lotes: Lote[] = data.map((item: any) => ({
+            id: item.id,
+            tenantId: item.tenant_id,
+            campanaId: item.campana_id,
+            cultivoId: item.cultivo_id,
+            nombre: item.nombre,
+            superficieHa: Number(item.superficie_ha) || 0,
+            aptitud: item.aptitud,
+            poligonoGeo: item.poligono_geo,
+            colorHex: item.color_hex || item.cultivos?.color_hex,
+            notas: item.notas,
+            createdAt: item.created_at,
+            cultivoNombre: item.cultivos?.nombre,
+            cultivoColor: item.cultivos?.color_hex
+          }));
+          setLocalItem(LOCAL_STORAGE_LOTES, tenantId, lotes);
+          return lotes;
+        }
+      } catch (err) {
+        console.warn('Fallo Supabase obtenerLotes, usando fallback local:', err);
       }
-
-      const { data, error } = await query;
-      if (error) throw error;
-
-      if (data && data.length > 0) {
-        const lotes: Lote[] = data.map((item: any) => ({
-          id: item.id,
-          tenantId: item.tenant_id,
-          campanaId: item.campana_id,
-          cultivoId: item.cultivo_id,
-          nombre: item.nombre,
-          superficieHa: Number(item.superficie_ha) || 0,
-          aptitud: item.aptitud,
-          poligonoGeo: item.poligono_geo,
-          colorHex: item.color_hex || item.cultivos?.color_hex,
-          notas: item.notas,
-          createdAt: item.created_at,
-          cultivoNombre: item.cultivos?.nombre,
-          cultivoColor: item.cultivos?.color_hex
-        }));
-        setLocalItem(LOCAL_STORAGE_LOTES, tenantId, lotes);
-        return lotes;
-      }
-    } catch (err) {
-      console.warn('Fallo Supabase obtenerLotes, usando fallback local:', err);
     }
 
     const local = getLocalItem(LOCAL_STORAGE_LOTES, tenantId);
     if (local) {
       try {
-        const parsed = JSON.parse(local);
+        let parsed: Lote[] = JSON.parse(local);
+        // Enriquecer nombre/color del cultivo desde catálogo local si faltan
+        const localCultivosRaw = getLocalItem(LOCAL_STORAGE_CULTIVOS, tenantId);
+        const localCultivos: Cultivo[] = localCultivosRaw ? JSON.parse(localCultivosRaw) : [];
+        parsed = parsed.map((l) => {
+          const campNorm = l.campanaId === 'default-campana-2025-2026' ? DEFAULT_CAMPANA_UUID : l.campanaId;
+          const matchCultivo = !l.cultivoNombre && l.cultivoId
+            ? localCultivos.find((c) => c.id === l.cultivoId)
+            : undefined;
+          return {
+            ...l,
+            campanaId: campNorm,
+            cultivoNombre: l.cultivoNombre || matchCultivo?.nombre,
+            cultivoColor: l.cultivoColor || matchCultivo?.colorHex,
+            colorHex: l.colorHex || matchCultivo?.colorHex
+          };
+        });
         if (campanaId) return parsed.filter((l: Lote) => l.campanaId === campanaId);
         return parsed;
       } catch {}
@@ -428,11 +481,13 @@ export const agricolaService = {
 
   async guardarLote(tenantId: string, lote: Omit<Lote, 'id' | 'tenantId' | 'createdAt'>, idExistente?: string): Promise<Lote> {
     const id = idExistente || crypto.randomUUID();
+    const campanaIdSanitizado = isValidUUID(lote.campanaId) ? lote.campanaId : null;
+    const cultivoIdSanitizado = isValidUUID(lote.cultivoId) ? lote.cultivoId : null;
     const payload = {
       id,
       tenant_id: tenantId,
-      campana_id: lote.campanaId || null,
-      cultivo_id: lote.cultivoId || null,
+      campana_id: campanaIdSanitizado,
+      cultivo_id: cultivoIdSanitizado,
       nombre: lote.nombre.trim(),
       superficie_ha: lote.superficieHa,
       aptitud: lote.aptitud,
@@ -441,42 +496,65 @@ export const agricolaService = {
       notas: lote.notas?.trim() || null
     };
 
-    try {
-      const { data, error } = await supabase
-        .from('lotes')
-        .upsert(payload)
-        .select(`*, cultivos(nombre, color_hex)`)
-        .single();
-
-      if (error) throw error;
-
-      const resultado: Lote = {
-        id: data.id,
-        tenantId: data.tenant_id,
-        campanaId: data.campana_id,
-        cultivoId: data.cultivo_id,
-        nombre: data.nombre,
-        superficieHa: Number(data.superficie_ha) || 0,
-        aptitud: data.aptitud,
-        poligonoGeo: data.poligono_geo,
-        colorHex: data.color_hex || data.cultivos?.color_hex,
-        notas: data.notas,
-        createdAt: data.created_at,
-        cultivoNombre: data.cultivos?.nombre,
-        cultivoColor: data.cultivos?.color_hex
-      };
-
-      const actuales = await this.obtenerLotes(tenantId);
-      const actualizados = [...actuales.filter(l => l.id !== id), resultado];
-      setLocalItem(LOCAL_STORAGE_LOTES, tenantId, actualizados);
-      return resultado;
-    } catch (err) {
-      const loteOffline: Lote = { id, tenantId, ...lote, createdAt: new Date().toISOString() };
-      const actuales = await this.obtenerLotes(tenantId);
-      const actualizados = [...actuales.filter(l => l.id !== id), loteOffline];
-      setLocalItem(LOCAL_STORAGE_LOTES, tenantId, actualizados);
-      return loteOffline;
+    // Resolver nombre/color del cultivo localmente para garantizar visualización inmediata
+    const localCultivosRaw = getLocalItem(LOCAL_STORAGE_CULTIVOS, tenantId);
+    let cultivoMatch: Cultivo | undefined;
+    if (localCultivosRaw && lote.cultivoId) {
+      try {
+        const localCultivos: Cultivo[] = JSON.parse(localCultivosRaw);
+        cultivoMatch = localCultivos.find((c) => c.id === lote.cultivoId);
+      } catch {}
     }
+
+    if (isValidUUID(tenantId)) {
+      try {
+        const { data, error } = await supabase
+          .from('lotes')
+          .upsert(payload)
+          .select(`*, cultivos(nombre, color_hex)`)
+          .single();
+
+        if (error) throw error;
+
+        const resultado: Lote = {
+          id: data.id,
+          tenantId: data.tenant_id,
+          campanaId: data.campana_id,
+          cultivoId: data.cultivo_id,
+          nombre: data.nombre,
+          superficieHa: Number(data.superficie_ha) || 0,
+          aptitud: data.aptitud,
+          poligonoGeo: data.poligono_geo,
+          colorHex: data.color_hex || data.cultivos?.color_hex || cultivoMatch?.colorHex,
+          notas: data.notas,
+          createdAt: data.created_at,
+          cultivoNombre: data.cultivos?.nombre || lote.cultivoNombre || cultivoMatch?.nombre,
+          cultivoColor: data.cultivos?.color_hex || lote.cultivoColor || cultivoMatch?.colorHex
+        };
+
+        const actuales = await this.obtenerLotes(tenantId);
+        const actualizados = [...actuales.filter(l => l.id !== id), resultado];
+        setLocalItem(LOCAL_STORAGE_LOTES, tenantId, actualizados);
+        return resultado;
+      } catch (err) {
+        console.warn('Fallo Supabase guardarLote (usando fallback local):', err);
+      }
+    }
+
+    const loteOffline: Lote = {
+      id,
+      tenantId,
+      ...lote,
+      nombre: lote.nombre.trim(),
+      cultivoNombre: lote.cultivoNombre || cultivoMatch?.nombre,
+      cultivoColor: lote.cultivoColor || cultivoMatch?.colorHex,
+      colorHex: lote.colorHex || cultivoMatch?.colorHex,
+      createdAt: new Date().toISOString()
+    };
+    const actuales = await this.obtenerLotes(tenantId);
+    const actualizados = [...actuales.filter(l => l.id !== id), loteOffline];
+    setLocalItem(LOCAL_STORAGE_LOTES, tenantId, actualizados);
+    return loteOffline;
   },
 
   async guardarLotesBatch(tenantId: string, lotes: Omit<Lote, 'id' | 'tenantId' | 'createdAt'>[]): Promise<Lote[]> {

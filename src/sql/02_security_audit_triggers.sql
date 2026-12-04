@@ -4,6 +4,10 @@
 -- autónoma e inmutable, sin depender de llamadas manuales desde el frontend.
 -- ==============================================================================
 
+-- 0. Asegurar que registro_id soporte tanto UUID como identificadores de texto (evita 400 en triggers)
+ALTER TABLE public.audit_log
+    ALTER COLUMN registro_id TYPE VARCHAR(100) USING registro_id::TEXT;
+
 -- 1. Función Universal de Auditoría
 CREATE OR REPLACE FUNCTION public.fn_audit_trigger()
 RETURNS TRIGGER AS $$
