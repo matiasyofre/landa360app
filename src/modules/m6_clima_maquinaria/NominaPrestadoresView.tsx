@@ -44,6 +44,7 @@ export const NominaPrestadoresView: React.FC<Props> = ({ onDataChange }) => {
   const [showModal, setShowModal] = useState<boolean>(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [msgOk, setMsgOk] = useState<string | null>(null);
+  const [errorForm, setErrorForm] = useState<string | null>(null);
 
   const [form, setForm] = useState({
     nombreCompleto: '',
@@ -69,6 +70,7 @@ export const NominaPrestadoresView: React.FC<Props> = ({ onDataChange }) => {
 
   const abrirNuevo = () => {
     setEditingId(null);
+    setErrorForm(null);
     setForm({
       nombreCompleto: '',
       dniCuit: '',
@@ -86,6 +88,7 @@ export const NominaPrestadoresView: React.FC<Props> = ({ onDataChange }) => {
 
   const abrirEditar = (p: PrestadorPersonal) => {
     setEditingId(p.id);
+    setErrorForm(null);
     setForm({
       nombreCompleto: p.nombreCompleto,
       dniCuit: p.dniCuit,
@@ -103,7 +106,13 @@ export const NominaPrestadoresView: React.FC<Props> = ({ onDataChange }) => {
 
   const handleGuardar = async (e: React.FormEvent) => {
     e.preventDefault();
+    setErrorForm(null);
     if (!form.nombreCompleto.trim() || !form.dniCuit.trim() || !form.telefono.trim()) return;
+    const digits = form.dniCuit.replace(/\D/g, '');
+    if (digits.length === 11 && !validarCuitModulo11(form.dniCuit)) {
+      setErrorForm('El CUIT ingresado es inválido (falla validación de dígito verificador Módulo 11). Corregilo para guardar.');
+      return;
+    }
     await climaMaquinariaService.guardarPrestador(tenantId, form, editingId || undefined);
     setShowModal(false);
     setMsgOk(editingId ? `Ficha de "${form.nombreCompleto}" actualizada.` : `"${form.nombreCompleto}" agregado al directorio operativo.`);
@@ -359,6 +368,12 @@ export const NominaPrestadoresView: React.FC<Props> = ({ onDataChange }) => {
             </div>
 
             <form onSubmit={handleGuardar} className="space-y-3 text-xs">
+              {errorForm && (
+                <div className="p-2.5 rounded-xl bg-[#C65B50]/10 border border-[#C65B50]/40 text-[#C65B50] font-semibold flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                  <span>{errorForm}</span>
+                </div>
+              )}
               <div className="grid grid-cols-2 gap-3">
                 <div className="col-span-2">
                   <label className="block font-bold text-[#24382C] mb-1">Nombre Completo / Razón Social *</label>
@@ -375,7 +390,10 @@ export const NominaPrestadoresView: React.FC<Props> = ({ onDataChange }) => {
                   <input
                     required
                     value={form.dniCuit}
-                    onChange={(e) => setForm({ ...form, dniCuit: e.target.value })}
+                    onChange={(e) => {
+                      setForm({ ...form, dniCuit: e.target.value });
+                      if (errorForm) setErrorForm(null);
+                    }}
                     placeholder="30-70987654-2 o 28.451.200"
                     className="w-full px-3 py-2 rounded-xl border border-[#DDDCD1] bg-[#F7F7F2] font-mono"
                   />

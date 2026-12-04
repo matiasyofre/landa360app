@@ -667,7 +667,7 @@ export const ParqueMaquinariaView: React.FC<Props> = ({
                   <input
                     type="number"
                     min="1"
-                    step="10"
+                    step="1"
                     value={formMaq.intervaloServiceHs}
                     onChange={(e) => setFormMaq({ ...formMaq, intervaloServiceHs: parseFloat(e.target.value) || 250 })}
                     className="w-full px-3 py-2 rounded-xl border border-[#DDDCD1] bg-[#F7F7F2] font-mono"

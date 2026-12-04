@@ -281,6 +281,23 @@ export const climaMaquinariaService = {
       activo: true,
       createdAt: new Date().toISOString(),
     };
+    if (isValidUUID(tenantId)) {
+      try {
+        await supabase.from('clima_pluviometros').upsert({
+          id: inicial.id,
+          tenant_id: tenantId,
+          nombre: inicial.nombre,
+          ubicacion: inicial.ubicacion,
+          latitud: inicial.latitud,
+          longitud: inicial.longitud,
+          media_mensual_10a: inicial.mediaMensual10a,
+          es_principal: true,
+          activo: true,
+        });
+      } catch (err) {
+        console.warn('No se pudo persistir pluviómetro inicial en nube (usando local):', err);
+      }
+    }
     writeLocal('pluviometros', tenantId, [inicial]);
     return [inicial];
   },
@@ -402,6 +419,25 @@ export const climaMaquinariaService = {
 
     if (online && isValidUUID(tenantId)) {
       try {
+        // Asegurar que el pluviómetro exista en clima_pluviometros antes de insertar lluvia (evita 409 FK)
+        if (isValidUUID(registro.pluviometroId)) {
+          const localesPluv = readLocal<PluviometroEstacion[]>('pluviometros', tenantId, []);
+          const pluvMatch = localesPluv.find((p) => p.id === registro.pluviometroId);
+          if (pluvMatch) {
+            await supabase.from('clima_pluviometros').upsert({
+              id: pluvMatch.id,
+              tenant_id: tenantId,
+              nombre: pluvMatch.nombre,
+              ubicacion: pluvMatch.ubicacion || 'Casco Principal',
+              latitud: pluvMatch.latitud,
+              longitud: pluvMatch.longitud,
+              media_mensual_10a: pluvMatch.mediaMensual10a,
+              es_principal: pluvMatch.esPrincipal,
+              activo: true,
+            });
+          }
+        }
+
         const { error } = await supabase.from('clima_lluvias').insert({
           id,
           tenant_id: tenantId,
