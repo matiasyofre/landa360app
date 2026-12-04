@@ -35,10 +35,33 @@ import {
   CloudSun
 } from 'lucide-react';
 
+type ModuleKey = 'M1' | 'M2' | 'M3' | 'M4' | 'M5' | 'M6';
+const ALL_MODULES: ModuleKey[] = ['M1', 'M2', 'M3', 'M4', 'M5', 'M6'];
+
+function resolveEnabledModules(): ModuleKey[] {
+  const raw = (import.meta.env.VITE_ENABLED_MODULES as string | undefined)?.trim();
+  if (raw) {
+    const parsed = raw
+      .split(',')
+      .map((s) => s.trim().toUpperCase() as ModuleKey)
+      .filter((m): m is ModuleKey => ALL_MODULES.includes(m));
+    if (parsed.length > 0) return parsed;
+  }
+  if (typeof window !== 'undefined' && window.location.hostname.startsWith('stage.')) {
+    return ['M1', 'M2', 'M3'];
+  }
+  return ALL_MODULES;
+}
+
+const ENABLED_MODULES = resolveEnabledModules();
+const isModuleEnabled = (m: ModuleKey) => ENABLED_MODULES.includes(m);
+
 function DashboardView() {
   const { user, setUser, tenant, rolActivo, cambiarRolActivo, roles, logout } = useAuth();
   const [showWizard, setShowWizard] = useState(false);
-  const [moduloActivo, setModuloActivo] = useState<'M1' | 'M2' | 'M3' | 'M4' | 'M5' | 'M6'>('M6');
+  const [moduloActivo, setModuloActivo] = useState<ModuleKey>(
+    ENABLED_MODULES[ENABLED_MODULES.length - 1] ?? 'M1'
+  );
   const [activeTab, setActiveTab] = useState<'colaboradores' | 'roles' | 'auditoria' | 'respaldo' | 'parametros_agricolas'>('colaboradores');
 
   // Blindaje Zero-Trust: Auto-Logout por inactividad a los 15 minutos
@@ -150,72 +173,84 @@ function DashboardView() {
 
         {/* Selector Maestro de Módulos (Catálogo de Funcionalidades) */}
         <div className="flex items-center gap-2 bg-campo-card p-1.5 rounded-2xl border border-campo-borde shadow-sm overflow-x-auto">
-          <button
-            onClick={() => setModuloActivo('M1')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap ${moduloActivo === 'M1'
-              ? 'bg-campo-bosque text-white shadow-sm'
-              : 'text-campo-muted hover:text-campo-texto hover:bg-campo-blanco'
-              }`}
-          >
-            <Shield className="w-4 h-4 text-campo-verde" />
-            <span>M1: Seguridad & RLS (6)</span>
-          </button>
+          {isModuleEnabled('M1') && (
+            <button
+              onClick={() => setModuloActivo('M1')}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap ${moduloActivo === 'M1'
+                ? 'bg-campo-bosque text-white shadow-sm'
+                : 'text-campo-muted hover:text-campo-texto hover:bg-campo-blanco'
+                }`}
+            >
+              <Shield className="w-4 h-4 text-campo-verde" />
+              <span>M1: Seguridad & RLS (6)</span>
+            </button>
+          )}
 
-          <button
-            onClick={() => setModuloActivo('M2')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap ${moduloActivo === 'M2'
-              ? 'bg-campo-bosque text-white shadow-sm ring-2 ring-campo-verde/50'
-              : 'text-campo-muted hover:text-campo-texto hover:bg-campo-blanco'
-              }`}
-          >
-            <Tractor className="w-4 h-4 text-campo-verde" />
-            <span>M2: Gestión Agrícola & Lotes (8)</span>
-          </button>
+          {isModuleEnabled('M2') && (
+            <button
+              onClick={() => setModuloActivo('M2')}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap ${moduloActivo === 'M2'
+                ? 'bg-campo-bosque text-white shadow-sm ring-2 ring-campo-verde/50'
+                : 'text-campo-muted hover:text-campo-texto hover:bg-campo-blanco'
+                }`}
+            >
+              <Tractor className="w-4 h-4 text-campo-verde" />
+              <span>M2: Gestión Agrícola & Lotes (8)</span>
+            </button>
+          )}
 
-          <button
-            onClick={() => setModuloActivo('M3')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap ${moduloActivo === 'M3'
-              ? 'bg-campo-bosque text-white shadow-sm ring-2 ring-campo-verde/50'
-              : 'text-campo-muted hover:text-campo-texto hover:bg-campo-blanco'
-              }`}
-          >
-            <Beef className="w-4 h-4 text-campo-verde" />
-            <span>M3: Ganadería & RFID (9)</span>
-          </button>
+          {isModuleEnabled('M3') && (
+            <button
+              onClick={() => setModuloActivo('M3')}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap ${moduloActivo === 'M3'
+                ? 'bg-campo-bosque text-white shadow-sm ring-2 ring-campo-verde/50'
+                : 'text-campo-muted hover:text-campo-texto hover:bg-campo-blanco'
+                }`}
+            >
+              <Beef className="w-4 h-4 text-campo-verde" />
+              <span>M3: Ganadería & RFID (9)</span>
+            </button>
+          )}
 
-          <button
-            onClick={() => setModuloActivo('M4')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap ${moduloActivo === 'M4'
-              ? 'bg-campo-bosque text-white shadow-sm ring-2 ring-campo-verde/50'
-              : 'text-campo-muted hover:text-campo-texto hover:bg-campo-blanco'
-              }`}
-          >
-            <Warehouse className="w-4 h-4 text-campo-verde" />
-            <span>M4: Stock & Galpón (7)</span>
-          </button>
+          {isModuleEnabled('M4') && (
+            <button
+              onClick={() => setModuloActivo('M4')}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap ${moduloActivo === 'M4'
+                ? 'bg-campo-bosque text-white shadow-sm ring-2 ring-campo-verde/50'
+                : 'text-campo-muted hover:text-campo-texto hover:bg-campo-blanco'
+                }`}
+            >
+              <Warehouse className="w-4 h-4 text-campo-verde" />
+              <span>M4: Stock & Galpón (7)</span>
+            </button>
+          )}
 
-          <button
-            onClick={() => setModuloActivo('M5')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap ${moduloActivo === 'M5'
-              ? 'bg-campo-bosque text-white shadow-sm ring-2 ring-campo-verde/50'
-              : 'text-campo-muted hover:text-campo-texto hover:bg-campo-blanco'
-              }`}
-          >
-            <Landmark className="w-4 h-4 text-campo-verde" />
-            <span>M5: Finanzas & OCR (8)</span>
-          </button>
+          {isModuleEnabled('M5') && (
+            <button
+              onClick={() => setModuloActivo('M5')}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap ${moduloActivo === 'M5'
+                ? 'bg-campo-bosque text-white shadow-sm ring-2 ring-campo-verde/50'
+                : 'text-campo-muted hover:text-campo-texto hover:bg-campo-blanco'
+                }`}
+            >
+              <Landmark className="w-4 h-4 text-campo-verde" />
+              <span>M5: Finanzas & OCR (8)</span>
+            </button>
+          )}
 
-          <button
-            onClick={() => setModuloActivo('M6')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap ${moduloActivo === 'M6'
-              ? 'bg-campo-bosque text-white shadow-sm ring-2 ring-campo-verde/50'
-              : 'text-campo-muted hover:text-campo-texto hover:bg-campo-blanco'
-              }`}
-          >
-            <CloudSun className="w-4 h-4 text-campo-verde" />
-            <span>M6: Clima & Maquinaria (8)</span>
-            <span className="px-1.5 py-0.2 text-[10px] bg-campo-verde text-white rounded font-bold">Nuevo</span>
-          </button>
+          {isModuleEnabled('M6') && (
+            <button
+              onClick={() => setModuloActivo('M6')}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap ${moduloActivo === 'M6'
+                ? 'bg-campo-bosque text-white shadow-sm ring-2 ring-campo-verde/50'
+                : 'text-campo-muted hover:text-campo-texto hover:bg-campo-blanco'
+                }`}
+            >
+              <CloudSun className="w-4 h-4 text-campo-verde" />
+              <span>M6: Clima & Maquinaria (8)</span>
+              <span className="px-1.5 py-0.2 text-[10px] bg-campo-verde text-white rounded font-bold">Nuevo</span>
+            </button>
+          )}
 
           <button
             onClick={() => setShowWizard(true)}
@@ -229,7 +264,7 @@ function DashboardView() {
         {/* ================================================================== */}
         {/* VISTAS DEL MÓDULO 6: CLIMA, LLUVIAS & MAQUINARIA (8 FUNCIONES)     */}
         {/* ================================================================== */}
-        {moduloActivo === 'M6' && (
+        {moduloActivo === 'M6' && isModuleEnabled('M6') && (
           <ModuloClimaMaquinariaHub
             canViewFinancials={
               Boolean(rolActivo?.funcionesIds?.includes('fn_1_3_privacidad_precios')) &&
@@ -242,7 +277,7 @@ function DashboardView() {
         {/* ================================================================== */}
         {/* VISTAS DEL MÓDULO 5: FINANZAS BIMONETARIAS & OCR (8 FUNCIONES)     */}
         {/* ================================================================== */}
-        {moduloActivo === 'M5' && (
+        {moduloActivo === 'M5' && isModuleEnabled('M5') && (
           <ModuloFinanzasHub
             canViewFinancials={
               Boolean(rolActivo?.funcionesIds?.includes('fn_1_3_privacidad_precios')) &&
@@ -255,7 +290,7 @@ function DashboardView() {
         {/* ================================================================== */}
         {/* VISTAS DEL MÓDULO 4: STOCK DE GRANOS & GALPÓN (7 FUNCIONALIDADES)  */}
         {/* ================================================================== */}
-        {moduloActivo === 'M4' && (
+        {moduloActivo === 'M4' && isModuleEnabled('M4') && (
           <ModuloStockHub
             canViewFinancials={
               Boolean(rolActivo?.funcionesIds?.includes('fn_1_3_privacidad_precios')) &&
@@ -268,7 +303,7 @@ function DashboardView() {
         {/* ================================================================== */}
         {/* VISTAS DEL MÓDULO 3: GANADERÍA & RFID (9 FUNCIONALIDADES)          */}
         {/* ================================================================== */}
-        {moduloActivo === 'M3' && (
+        {moduloActivo === 'M3' && isModuleEnabled('M3') && (
           <ModuloGanaderoHub
             canViewFinancials={
               Boolean(rolActivo?.funcionesIds?.includes('fn_1_3_privacidad_precios')) &&
@@ -281,12 +316,12 @@ function DashboardView() {
         {/* ================================================================== */}
         {/* VISTAS DEL MÓDULO 2: GESTIÓN AGRÍCOLA (8 FUNCIONES COMPLETAS)      */}
         {/* ================================================================== */}
-        {moduloActivo === 'M2' && <ModuloAgricolaHub />}
+        {moduloActivo === 'M2' && isModuleEnabled('M2') && <ModuloAgricolaHub />}
 
         {/* ================================================================== */}
         {/* VISTAS DEL MÓDULO 1: SEGURIDAD & RLS                               */}
         {/* ================================================================== */}
-        {moduloActivo === 'M1' && (
+        {moduloActivo === 'M1' && isModuleEnabled('M1') && (
           <div className="space-y-6">
             {/* Banner del Establecimiento M1 */}
             <div className="bg-campo-card p-6 rounded-2xl border border-campo-borde shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
