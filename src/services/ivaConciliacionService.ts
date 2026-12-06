@@ -274,32 +274,46 @@ export function parsearCsvAfip(
     const razon = String(cols[iRazon] ?? '').trim() || 'Sin denominación';
     const fechaVenc = iVenc >= 0 ? parseFechaToIso(cols[iVenc]) : '';
 
-    const iva105 = iIva105 >= 0 ? parseArNumber(cols[iIva105]) : 0;
-    const iva21 = iIva21 >= 0 ? parseArNumber(cols[iIva21]) : 0;
-    const iva27 = iIva27 >= 0 ? parseArNumber(cols[iIva27]) : 0;
-    const ivaOtros =
+    const iva105Raw = iIva105 >= 0 ? parseArNumber(cols[iIva105]) : 0;
+    const iva21Raw = iIva21 >= 0 ? parseArNumber(cols[iIva21]) : 0;
+    const iva27Raw = iIva27 >= 0 ? parseArNumber(cols[iIva27]) : 0;
+    const ivaOtrosRaw =
       (iIva25 >= 0 ? parseArNumber(cols[iIva25]) : 0) +
       (iIva5 >= 0 ? parseArNumber(cols[iIva5]) : 0);
+    const ivaTotalColRaw = iIvaTotal >= 0 ? parseArNumber(cols[iIvaTotal]) : 0;
+    const totalRaw = iTotal >= 0 ? parseArNumber(cols[iTotal]) : 0;
+
+    // Si algún importe ya viene negativo en el archivo, garantizar flag esNotaCredito
+    const esNCFinal = esNC || ivaTotalColRaw < 0 || totalRaw < 0;
+
+    const iva105 = Math.abs(iva105Raw);
+    const iva21 = Math.abs(iva21Raw);
+    const iva27 = Math.abs(iva27Raw);
+    const ivaOtros = Math.abs(ivaOtrosRaw);
 
     const sumaAlicuotas = Number((iva105 + iva21 + iva27 + ivaOtros).toFixed(2));
-    const ivaTotalCol = iIvaTotal >= 0 ? parseArNumber(cols[iIvaTotal]) : 0;
-    const ivaTotal = sumaAlicuotas > 0 ? sumaAlicuotas : ivaTotalCol;
+    const ivaTotal = sumaAlicuotas > 0 ? sumaAlicuotas : Math.abs(ivaTotalColRaw);
 
-    const percepcionesOtros = Number(
-      (
-        (iPercNac >= 0 ? parseArNumber(cols[iPercNac]) : 0) +
-        (iPercIibb >= 0 ? parseArNumber(cols[iPercIibb]) : 0) +
-        (iPercMun >= 0 ? parseArNumber(cols[iPercMun]) : 0) +
-        (iPercIva >= 0 ? parseArNumber(cols[iPercIva]) : 0) +
-        (iImpInt >= 0 ? parseArNumber(cols[iImpInt]) : 0) +
-        (iOtrosTrib >= 0 ? parseArNumber(cols[iOtrosTrib]) : 0)
-      ).toFixed(2)
+    const percepcionesOtros = Math.abs(
+      Number(
+        (
+          (iPercNac >= 0 ? parseArNumber(cols[iPercNac]) : 0) +
+          (iPercIibb >= 0 ? parseArNumber(cols[iPercIibb]) : 0) +
+          (iPercMun >= 0 ? parseArNumber(cols[iPercMun]) : 0) +
+          (iPercIva >= 0 ? parseArNumber(cols[iPercIva]) : 0) +
+          (iImpInt >= 0 ? parseArNumber(cols[iImpInt]) : 0) +
+          (iOtrosTrib >= 0 ? parseArNumber(cols[iOtrosTrib]) : 0)
+        ).toFixed(2)
+      )
     );
 
-    const netoGravado = iNetoTotal >= 0 ? parseArNumber(cols[iNetoTotal]) : 0;
-    const noGravado = iNoGrav >= 0 ? parseArNumber(cols[iNoGrav]) : 0;
-    const exento = iExento >= 0 ? parseArNumber(cols[iExento]) : 0;
-    const importeTotal = iTotal >= 0 ? parseArNumber(cols[iTotal]) : Number((netoGravado + noGravado + exento + ivaTotal + percepcionesOtros).toFixed(2));
+    const netoGravado = Math.abs(iNetoTotal >= 0 ? parseArNumber(cols[iNetoTotal]) : 0);
+    const noGravado = Math.abs(iNoGrav >= 0 ? parseArNumber(cols[iNoGrav]) : 0);
+    const exento = Math.abs(iExento >= 0 ? parseArNumber(cols[iExento]) : 0);
+    const importeTotal =
+      iTotal >= 0
+        ? Math.abs(totalRaw)
+        : Number((netoGravado + noGravado + exento + ivaTotal + percepcionesOtros).toFixed(2));
     const monedaOriginal = (iMoneda >= 0 ? String(cols[iMoneda] ?? '').trim() : 'PES') || 'PES';
     const tipoCambio = iTc >= 0 ? parseArNumber(cols[iTc]) || 1 : 1;
 
@@ -312,7 +326,7 @@ export function parsearCsvAfip(
       fechaVencimiento: fechaVenc && /^\d{4}-\d{2}-\d{2}$/.test(fechaVenc) ? fechaVenc : undefined,
       tipoCodigo,
       tipoDescripcion,
-      esNotaCredito: esNC,
+      esNotaCredito: esNCFinal,
       puntoVenta: ptoVta,
       numeroComprobante: nro,
       cuitContraparte: cuit,
@@ -384,15 +398,18 @@ export async function parsearXlsxAfip(
   const rowNodes = sheetDoc.getElementsByTagName('row');
 
   const matrix: (string | number | null)[][] = [];
+  const formulaMatrix: (string | null)[][] = [];
   for (let i = 0; i < rowNodes.length; i++) {
     const cells = rowNodes[i].getElementsByTagName('c');
     const rowArr: (string | number | null)[] = [];
+    const frmArr: (string | null)[] = [];
     for (let j = 0; j < cells.length; j++) {
       const cell = cells[j];
       const ref = cell.getAttribute('r') || '';
       const colIdx = ref ? colLettersToIndex(ref) : j;
       const cellType = cell.getAttribute('t');
       const vNode = cell.getElementsByTagName('v')[0];
+      const fNode = cell.getElementsByTagName('f')[0];
       const isNode = cell.getElementsByTagName('is')[0];
 
       let val: string | number | null = null;
@@ -408,8 +425,10 @@ export async function parsearXlsxAfip(
         val = Number.isFinite(num) ? num : vNode.textContent;
       }
       rowArr[colIdx] = val;
+      frmArr[colIdx] = fNode?.textContent || null;
     }
     matrix.push(rowArr);
+    formulaMatrix.push(frmArr);
   }
 
   // 3. Ubicar fila de encabezados (contiene "Fecha" y "Punto de Venta")
@@ -457,11 +476,15 @@ export async function parsearXlsxAfip(
   const iIva = idxOf('iva');
   const iTotal = idxOf('total');
 
+  const tcColLetter = iTc >= 0 ? String.fromCharCode(65 + iTc) : 'G';
+  const tcFormulaRegex = new RegExp(`(\\*\\s*\\$?${tcColLetter}\\$?\\d+|\\$?${tcColLetter}\\$?\\d+\\s*\\*)`, 'i');
+
   const now = new Date().toISOString();
   const registros: ComprobanteAfipImportado[] = [];
 
   for (let r = headerRowIdx + 1; r < matrix.length; r++) {
     const cols = matrix[r];
+    const frms = formulaMatrix[r] || [];
     if (!cols || cols.length < 5) continue;
 
     const fechaEmision = parseFechaToIso(cols[iFecha]);
@@ -480,11 +503,33 @@ export async function parsearXlsxAfip(
     const monedaOriginal = (iMoneda >= 0 ? String(cols[iMoneda] ?? '').trim() : '$') || '$';
     const tipoCambio = iTc >= 0 ? parseArNumber(cols[iTc]) || 1 : 1;
 
-    const netoGravado = iNeto >= 0 ? parseArNumber(cols[iNeto]) : 0;
-    const noGravado = iNoGrav >= 0 ? parseArNumber(cols[iNoGrav]) : 0;
-    const exento = iExento >= 0 ? parseArNumber(cols[iExento]) : 0;
-    const ivaTotal = iIva >= 0 ? parseArNumber(cols[iIva]) : 0;
-    const importeTotal = iTotal >= 0 ? parseArNumber(cols[iTotal]) : Number((netoGravado + noGravado + exento + ivaTotal).toFixed(2));
+    // Detectar si es factura en moneda extranjera (ej. USD) cuyos montos aún no están multiplicados por TC.
+    // Si el Excel ya trae fórmula multiplicando por la columna Tipo Cambio (ej. =165.63*G5), NO volver a multiplicar.
+    const esMonedaExtranjera =
+      !['$', 'PES', 'ARS'].includes(monedaOriginal.toUpperCase()) && tipoCambio > 1;
+    const yaMultiplicadoPorTc =
+      (iIva >= 0 && Boolean(frms[iIva] && tcFormulaRegex.test(frms[iIva]!))) ||
+      (iNeto >= 0 && Boolean(frms[iNeto] && tcFormulaRegex.test(frms[iNeto]!))) ||
+      (iTotal >= 0 && Boolean(frms[iTotal] && tcFormulaRegex.test(frms[iTotal]!)));
+    const factorMoneda = esMonedaExtranjera && !yaMultiplicadoPorTc ? tipoCambio : 1;
+
+    const netoRaw = iNeto >= 0 ? parseArNumber(cols[iNeto]) : 0;
+    const noGravRaw = iNoGrav >= 0 ? parseArNumber(cols[iNoGrav]) : 0;
+    const exentoRaw = iExento >= 0 ? parseArNumber(cols[iExento]) : 0;
+    const ivaRaw = iIva >= 0 ? parseArNumber(cols[iIva]) : 0;
+    const totalRaw = iTotal >= 0 ? parseArNumber(cols[iTotal]) : 0;
+
+    // Normalizar montos en positivo y usar esNotaCredito como única fuente de signo (-)
+    const esNCFinal = esNC || ivaRaw < 0 || totalRaw < 0;
+
+    const netoGravado = Number((Math.abs(netoRaw) * factorMoneda).toFixed(2));
+    const noGravado = Number((Math.abs(noGravRaw) * factorMoneda).toFixed(2));
+    const exento = Number((Math.abs(exentoRaw) * factorMoneda).toFixed(2));
+    const ivaTotal = Number((Math.abs(ivaRaw) * factorMoneda).toFixed(2));
+    const importeTotal =
+      iTotal >= 0
+        ? Number((Math.abs(totalRaw) * factorMoneda).toFixed(2))
+        : Number((netoGravado + noGravado + exento + ivaTotal).toFixed(2));
     const percepcionesOtros = Math.max(
       0,
       Number((importeTotal - (netoGravado + noGravado + exento + ivaTotal)).toFixed(2))
@@ -500,7 +545,7 @@ export async function parsearXlsxAfip(
       fechaEmision,
       tipoCodigo,
       tipoDescripcion,
-      esNotaCredito: esNC,
+      esNotaCredito: esNCFinal,
       puntoVenta: ptoVta,
       numeroComprobante: nro,
       cuitContraparte: cuit,
