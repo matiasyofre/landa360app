@@ -3,17 +3,20 @@
 // Imputación directa a Lote (M2), Rodeo (M3), Galpón (M4) o Estructura con TC Inmutable
 // ==============================================================================
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import {
   finanzasService,
   validarCuitModulo11,
   calcularBimonetarioInmutable,
 } from '../../services/finanzasService';
+import { ivaConciliacionService } from '../../services/ivaConciliacionService';
+import { ConciliacionIvaPanel } from './ConciliacionIvaPanel';
 import { agricolaService } from '../../services/agricolaService';
 import { ganaderiaService } from '../../services/ganaderiaService';
 import { stockService } from '../../services/stockService';
 import {
+  ComprobanteAfipImportado,
   ComprobanteFinanciero,
   TipoComprobanteFiscal,
   CentroCostoTipo,
@@ -42,6 +45,9 @@ export const ComprobantesGastosView: React.FC<Props> = ({ onGoToOcr, onDataChang
   const tenantId = tenant?.id || 'default';
 
   const [comprobantes, setComprobantes] = useState<ComprobanteFinanciero[]>([]);
+  const [afipCompras, setAfipCompras] = useState<ComprobanteAfipImportado[]>([]);
+  const [afipVentas, setAfipVentas] = useState<ComprobanteAfipImportado[]>([]);
+  const [periodoIva, setPeriodoIva] = useState<string>('TODOS');
   const [lotes, setLotes] = useState<Lote[]>([]);
   const [rodeos, setRodeos] = useState<Rodeo[]>([]);
   const [showModal, setShowModal] = useState(false);
@@ -77,6 +83,8 @@ export const ComprobantesGastosView: React.FC<Props> = ({ onGoToOcr, onDataChang
       stockService.obtenerTipoCambioEnVivo(tenantId),
     ]);
     setComprobantes(comps);
+    setAfipCompras(ivaConciliacionService.obtenerImportados(tenantId, 'compras'));
+    setAfipVentas(ivaConciliacionService.obtenerImportados(tenantId, 'ventas'));
     setLotes(lts);
     setRodeos(ganaderiaService.getRodeos());
     setForm((prev) => ({
@@ -149,9 +157,19 @@ export const ComprobantesGastosView: React.FC<Props> = ({ onGoToOcr, onDataChang
   };
 
   const filtrados = comprobantes.filter((c) => filtroCentro === 'TODOS' || c.centroCostoTipo === filtroCentro);
-  const totalIva21 = filtrados.reduce((s, c) => s + (c.moneda === 'ARS' ? c.iva21 : c.iva21 * c.tcOperacionInmutable), 0);
-  const totalIva105 = filtrados.reduce((s, c) => s + (c.moneda === 'ARS' ? c.iva105 : c.iva105 * c.tcOperacionInmutable), 0);
+  const totalIva21App = filtrados.reduce((s, c) => s + (c.moneda === 'ARS' ? c.iva21 : c.iva21 * c.tcOperacionInmutable), 0);
+  const totalIva105App = filtrados.reduce((s, c) => s + (c.moneda === 'ARS' ? c.iva105 : c.iva105 * c.tcOperacionInmutable), 0);
+  const totalIva27App = filtrados.reduce((s, c) => s + (c.moneda === 'ARS' ? (c.iva27 || 0) : (c.iva27 || 0) * c.tcOperacionInmutable), 0);
   const totalUsdInmutable = filtrados.reduce((s, c) => s + c.montoUsdInmutable, 0);
+
+  const posicionIva = useMemo(
+    () => ivaConciliacionService.calcularPosicionIva(periodoIva, afipVentas, afipCompras, comprobantes),
+    [periodoIva, afipVentas, afipCompras, comprobantes]
+  );
+
+  const creditoIva21Visible = posicionIva.fuenteCreditoUsada === 'afip' ? posicionIva.creditoAfipIva21 : totalIva21App;
+  const creditoIva105Visible = posicionIva.fuenteCreditoUsada === 'afip' ? posicionIva.creditoAfipIva105 : totalIva105App;
+  const creditoIva27Visible = posicionIva.fuenteCreditoUsada === 'afip' ? posicionIva.creditoAfipIva27 : totalIva27App;
 
   return (
     <div className="space-y-6">
@@ -162,31 +180,99 @@ export const ComprobantesGastosView: React.FC<Props> = ({ onGoToOcr, onDataChang
         </div>
       )}
 
-      {/* Resumen Libro IVA Compras y Blindaje Inmutable */}
-      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+      {/* Resumen Libro IVA Compras / Ventas y Blindaje Inmutable */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         <div className="bg-white p-4 rounded-2xl border border-[#DDDCD1] shadow-sm">
           <span className="text-[10px] font-bold uppercase text-[#74796D]">Comprobantes Cargados</span>
           <div className="text-2xl font-black font-mono text-[#24382C] mt-1">{filtrados.length}</div>
-        </div>
-        <div className="bg-white p-4 rounded-2xl border border-[#DDDCD1] shadow-sm">
-          <span className="text-[10px] font-bold uppercase text-[#74796D]">Total Blindado (USD Inmutable)</span>
-          <div className="text-2xl font-black font-mono text-[#38845A] mt-1">
-            USD {totalUsdInmutable.toLocaleString('es-AR', { maximumFractionDigits: 0 })}
-          </div>
+          <span className="text-[10px] text-[#74796D] font-mono">
+            USD {totalUsdInmutable.toLocaleString('es-AR', { maximumFractionDigits: 0 })} inmutable
+          </span>
         </div>
         <div className="bg-white p-4 rounded-2xl border border-[#DDDCD1] shadow-sm">
           <span className="text-[10px] font-bold uppercase text-[#74796D]">Crédito Fiscal IVA 21%</span>
           <div className="text-xl font-black font-mono text-[#52849A] mt-1">
-            $ {totalIva21.toLocaleString('es-AR', { maximumFractionDigits: 0 })}
+            $ {creditoIva21Visible.toLocaleString('es-AR', { maximumFractionDigits: 0 })}
           </div>
+          <span className="text-[10px] text-[#74796D]">
+            {posicionIva.fuenteCreditoUsada === 'afip' ? 'Desde AFIP Compras' : 'Cargado en Landa360'}
+          </span>
         </div>
         <div className="bg-white p-4 rounded-2xl border border-[#DDDCD1] shadow-sm">
           <span className="text-[10px] font-bold uppercase text-[#74796D]">Crédito Fiscal IVA 10.5%</span>
           <div className="text-xl font-black font-mono text-[#52849A] mt-1">
-            $ {totalIva105.toLocaleString('es-AR', { maximumFractionDigits: 0 })}
+            $ {creditoIva105Visible.toLocaleString('es-AR', { maximumFractionDigits: 0 })}
           </div>
+          <span className="text-[10px] text-[#74796D]">
+            {creditoIva27Visible > 0
+              ? `IVA 27%: $ ${creditoIva27Visible.toLocaleString('es-AR', { maximumFractionDigits: 0 })}`
+              : 'Granos / Hacienda / Labores'}
+          </span>
+        </div>
+        <div className="bg-white p-4 rounded-2xl border border-[#DDDCD1] shadow-sm">
+          <span className="text-[10px] font-bold uppercase text-[#74796D]">Débito Fiscal IVA (Ventas)</span>
+          <div className="text-xl font-black font-mono text-[#24382C] mt-1">
+            $ {posicionIva.debitoIvaTotal.toLocaleString('es-AR', { maximumFractionDigits: 0 })}
+          </div>
+          <span className="text-[10px] text-[#74796D]">
+            {posicionIva.ventasCantidad > 0
+              ? `${posicionIva.ventasCantidad} comp. (10.5/21/27%)`
+              : 'Importar archivo Ventas AFIP'}
+          </span>
+        </div>
+        <div
+          className={`p-4 rounded-2xl border shadow-sm ${
+            posicionIva.estadoPosicion === 'saldo_a_pagar'
+              ? 'bg-[#C65B50]/10 border-[#C65B50]'
+              : posicionIva.estadoPosicion === 'saldo_a_favor'
+              ? 'bg-[#38845A]/10 border-[#38845A]'
+              : 'bg-white border-[#DDDCD1]'
+          }`}
+        >
+          <span className="text-[10px] font-bold uppercase text-[#74796D]">
+            {posicionIva.estadoPosicion === 'saldo_a_pagar'
+              ? 'IVA Saldo a Pagar'
+              : posicionIva.estadoPosicion === 'saldo_a_favor'
+              ? 'IVA Saldo a Favor'
+              : 'Posición IVA Neta'}
+          </span>
+          <div
+            className={`text-xl font-black font-mono mt-1 ${
+              posicionIva.estadoPosicion === 'saldo_a_pagar'
+                ? 'text-[#C65B50]'
+                : posicionIva.estadoPosicion === 'saldo_a_favor'
+                ? 'text-[#38845A]'
+                : 'text-[#74796D]'
+            }`}
+          >
+            $ {Math.abs(posicionIva.saldoNetoIva).toLocaleString('es-AR', { maximumFractionDigits: 0 })}
+          </div>
+          <span className="text-[10px] font-semibold text-[#74796D]">
+            Período: {periodoIva}
+          </span>
         </div>
       </div>
+
+      {/* Panel de Conciliación de IVA & Importador AFIP Compras/Ventas */}
+      <ConciliacionIvaPanel
+        tenantId={tenantId}
+        usuarioRegistro={user?.nombreCompleto || 'Administración'}
+        tcReferencia={form.tcOperacionInmutable}
+        comprobantesApp={comprobantes}
+        afipCompras={afipCompras}
+        afipVentas={afipVentas}
+        periodoSeleccionado={periodoIva}
+        onPeriodoChange={setPeriodoIva}
+        onAfipDataChanged={(c, v) => {
+          setAfipCompras(c);
+          setAfipVentas(v);
+        }}
+        onAppDataChanged={async () => {
+          await cargar();
+          onDataChange?.();
+        }}
+        posicionIva={posicionIva}
+      />
 
       {/* Toolbar */}
       <div className="bg-white p-4 rounded-2xl border border-[#DDDCD1] shadow-sm flex flex-wrap items-center justify-between gap-3">
@@ -261,7 +347,7 @@ export const ComprobantesGastosView: React.FC<Props> = ({ onGoToOcr, onDataChang
                         </span>
                         {c.origenCarga !== 'manual' && (
                           <span className="px-1.5 py-0.5 rounded bg-[#83A653]/20 text-[#38845A] text-[9px] font-bold uppercase">
-                            OCR IA
+                            {c.origenCarga === 'afip_import' ? 'AFIP' : 'OCR IA'}
                           </span>
                         )}
                       </div>

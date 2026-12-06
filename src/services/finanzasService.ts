@@ -801,7 +801,7 @@ export const finanzasService = {
           rubro: comprobante.rubro,
           estado_pago: comprobante.estadoPago,
           monto_pagado: comprobante.montoPagado,
-          origen_carga: comprobante.origenCarga,
+          origen_carga: comprobante.origenCarga === 'afip_import' ? 'manual' : comprobante.origenCarga,
           archivo_storage_path: comprobante.archivoStoragePath || null,
           archivo_nombre: comprobante.archivoNombre || null,
           renglones_json: comprobante.renglones,

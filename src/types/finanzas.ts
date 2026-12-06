@@ -116,6 +116,7 @@ export interface ComprobanteFinanciero {
   netoGravado: number;
   iva21: number;
   iva105: number;
+  iva27?: number;
   percepcionesOtros: number;
   totalOriginal: number;
   montoUsdInmutable: number;
@@ -134,7 +135,7 @@ export interface ComprobanteFinanciero {
   ordenPagoNro?: string;
 
   // OCR & Adjunto Storage (FN-5.8)
-  origenCarga: 'manual' | 'ocr_ia_vision' | 'qr_arca';
+  origenCarga: 'manual' | 'ocr_ia_vision' | 'qr_arca' | 'afip_import';
   archivoStoragePath?: string;
   archivoNombre?: string;
   archivoPreviewDataUrl?: string;
@@ -263,9 +264,89 @@ export interface ResultadoOcrFactura {
   netoGravado: number;
   iva21: number;
   iva105: number;
+  iva27?: number;
   percepcionesOtros: number;
   totalOriginal: number;
   renglones: RenglonComprobante[];
   qrRaw?: string;
   advertencias: string[];
+}
+
+// ==============================================================================
+// CONCILIACIÓN DE IVA & IMPORTACIÓN AFIP / ARCA (COMPRAS Y VENTAS)
+// ==============================================================================
+
+export type TipoLibroAfip = 'compras' | 'ventas';
+
+export interface ComprobanteAfipImportado {
+  id: string;
+  tenantId: string;
+  libro: TipoLibroAfip;
+  periodo: string; // YYYY-MM
+  fechaEmision: string; // YYYY-MM-DD
+  fechaVencimiento?: string; // YYYY-MM-DD
+  tipoCodigo: string;
+  tipoDescripcion: string;
+  esNotaCredito: boolean;
+  puntoVenta: string;
+  numeroComprobante: string;
+  cuitContraparte: string;
+  razonSocialContraparte: string;
+  monedaOriginal: string;
+  tipoCambio: number;
+  netoGravado: number; // ARS
+  noGravado: number; // ARS
+  exento: number; // ARS
+  iva105: number; // ARS
+  iva21: number; // ARS
+  iva27: number; // ARS
+  ivaOtros: number; // ARS (2.5%, 5%, etc.)
+  ivaTotal: number; // ARS
+  percepcionesOtros: number; // ARS
+  importeTotal: number; // ARS
+  formatoOrigen: 'csv_portal_iva' | 'xlsx_mis_comprobantes';
+  archivoOrigen: string;
+  alicuotaInferida?: boolean;
+  incorporadoEnApp?: boolean;
+  enviadoACashFlow?: boolean;
+  importadoEn: string;
+}
+
+export interface ResumenPosicionIva {
+  periodo: string;
+  // Débito Fiscal (Ventas)
+  ventasCantidad: number;
+  ventasTotalArs: number;
+  debitoIva105: number;
+  debitoIva21: number;
+  debitoIva27: number;
+  debitoIvaOtros: number;
+  debitoIvaTotal: number;
+  // Crédito Fiscal (Compras — desde AFIP importado o fallback App)
+  comprasAfipCantidad: number;
+  comprasAfipTotalArs: number;
+  creditoAfipIva105: number;
+  creditoAfipIva21: number;
+  creditoAfipIva27: number;
+  creditoAfipIvaOtros: number;
+  creditoAfipIvaTotal: number;
+  // Crédito Fiscal cargado en Landa360 (Comprobantes)
+  comprasAppCantidad: number;
+  creditoAppIva105: number;
+  creditoAppIva21: number;
+  creditoAppIva27: number;
+  creditoAppIvaTotal: number;
+  // Posición Neta = Débito Fiscal - Crédito Fiscal (usa AFIP Compras si existe, sino App)
+  fuenteCreditoUsada: 'afip' | 'app';
+  saldoNetoIva: number; // > 0 => Saldo a Pagar, <= 0 => Saldo a Favor
+  estadoPosicion: 'saldo_a_pagar' | 'saldo_a_favor' | 'neutro';
+  diferenciaCreditoAfipVsApp: number;
+}
+
+export interface ResultadoConciliacionCompra {
+  afip: ComprobanteAfipImportado;
+  comprobanteApp?: ComprobanteFinanciero;
+  estado: 'conciliado' | 'faltante_en_app' | 'diferencia_monto';
+  diferenciaIvaArs: number;
+  diferenciaTotalArs: number;
 }
