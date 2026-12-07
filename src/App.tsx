@@ -14,7 +14,6 @@ import { ModuloFinanzasHub } from './modules/m5_finanzas/ModuloFinanzasHub';
 import { LockScreen } from './modules/m1_nucleo/LockScreen';
 import { useInactivityLock } from './hooks/useInactivityLock';
 import {
-  Layers,
   Building2,
   Wifi,
   ShieldCheck,
@@ -102,8 +101,12 @@ function DashboardView() {
       {/* Top Navbar en Verde Bosque Profundo */}
       <header className="bg-campo-bosque text-white shadow-md sticky top-0 z-50 px-4 lg:px-8 py-3 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-campo-verde text-white flex items-center justify-center shrink-0 shadow-sm">
-            <Layers className="w-5 h-5" />
+          <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-white/95 p-1 flex items-center justify-center shrink-0 shadow-sm">
+            <img
+              src="/isotipo_landa360.png"
+              alt="Landa360"
+              className="w-full h-full object-contain"
+            />
           </div>
           <div>
             <div className="flex items-center gap-2">
