@@ -71,8 +71,9 @@ const DEFAULT_RAZAS: RazaGanadera[] = [
   { id: 'raz-1', tenant_id: 'default', nombre: 'Angus Negro', activo: true },
   { id: 'raz-2', tenant_id: 'default', nombre: 'Angus Colorado', activo: true },
   { id: 'raz-3', tenant_id: 'default', nombre: 'Hereford', activo: true },
-  { id: 'raz-4', tenant_id: 'default', nombre: 'Brangus', activo: true },
-  { id: 'raz-5', tenant_id: 'default', nombre: 'Braford', activo: true },
+  { id: 'raz-4', tenant_id: 'default', nombre: 'Careta', activo: true },
+  { id: 'raz-5', tenant_id: 'default', nombre: 'Brangus', activo: true },
+  { id: 'raz-6', tenant_id: 'default', nombre: 'Braford', activo: true },
 ];
 
 const DEFAULT_FARMACOS: FarmacoVeterinario[] = [

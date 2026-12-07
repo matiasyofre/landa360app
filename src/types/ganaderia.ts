@@ -75,6 +75,7 @@ export interface Animal {
   tenant_id: string;
   caravana_rfid?: string;
   caravana_visual: string;
+  rp?: string; // Registro Particular / Tatuaje de cría/cabaña (ej. 1516, B061, UZ83)
   categoria_id: string;
   categoria_nombre?: string;
   factor_ev?: number;
@@ -88,6 +89,11 @@ export interface Animal {
   peso_actual_kg: number;
   condicion_corporal?: number; // Escala 1-9 (ej. de Tru-Test)
   tacto?: string; // Diagnóstico reproductivo (PRENADA, CICLICA, NO APTA, etc.)
+  iatf_estado?: string; // Protocolo IATF anterior (SÍ, PREÑADA, V, etc.)
+  toro_iatf?: string; // Toro utilizado en IATF (MANI, BALLOTAGE, KIOTO, LOMAZO, etc.)
+  eco_diagnostico?: 'P' | 'V' | string; // Ecografía: P (Preñada) / V (Vacía)
+  padre_repaso?: string; // Toro de repaso natural o nota de servicio
+  iatf_campana_actual?: string; // Toro asignado en campaña IATF actual (ej. IATF 2026)
   advertencia?: string;
   fecha_ultima_pesada?: string;
   hora_ultima_pesada?: string;
@@ -144,6 +150,29 @@ export interface LecturaRFID {
   tacto?: string;
   advertencia?: string;
   nota?: string;
+}
+
+export interface LecturaRodeoCriaXlsx {
+  filaExcel: number;
+  eid: string;
+  vid: string;
+  fechaLectura: string;
+  raza: string;
+  rp?: string;
+  nota?: string;
+  // Reproducción / IATF de la vaca madre
+  iatfEstado?: string;
+  toroIatf?: string;
+  ecoDiagnostico?: string;
+  tacto?: string;
+  padreRepaso?: string;
+  iatfCampanaActual?: string;
+  // Datos del ternero al pie (Parición)
+  criaFechaNacimiento?: string;
+  criaPesoNacerKg?: number;
+  criaSexo?: SexoAnimal;
+  criaSexoRaw?: string;
+  criaCaravana?: string;
 }
 
 export interface EventoSanitario {

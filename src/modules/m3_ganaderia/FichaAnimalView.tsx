@@ -106,6 +106,11 @@ export const FichaAnimalView: React.FC<Props> = ({ animalInicial, onVolver }) =>
               </div>
               <p className="text-xs text-[#74796D] font-mono">
                 Transponder RFID ISO: <span className="text-[#536747] font-bold">{animalActivo.caravana_rfid || 'Sin Chip'}</span>
+                {animalActivo.rp && (
+                  <span className="ml-3 px-2 py-0.5 bg-[#E9E5D9] text-[#24382C] rounded font-bold">
+                    RP: {animalActivo.rp}
+                  </span>
+                )}
               </p>
               {(animalActivo.condicion_corporal || animalActivo.tacto) && (
                 <div className="flex items-center gap-2 mt-1 text-xs">
@@ -162,6 +167,34 @@ export const FichaAnimalView: React.FC<Props> = ({ animalInicial, onVolver }) =>
             <span className="text-[#343B2D] block">Padre: <b className="font-mono">{animalActivo.padre_caravana || 'Desconocido'}</b></span>
           </div>
         </div>
+
+        {/* BLOQUE REPRODUCTIVO / IATF (si aplica) */}
+        {(animalActivo.iatf_estado || animalActivo.toro_iatf || animalActivo.eco_diagnostico || animalActivo.padre_repaso || animalActivo.iatf_campana_actual) && (
+          <div className="mt-4 pt-3 border-t border-[#DDDCD1] grid grid-cols-2 md:grid-cols-5 gap-3 text-xs">
+            <div className="p-2.5 bg-[#F7F7F2] rounded-xl border border-[#DDDCD1]/60">
+              <span className="text-[10px] text-[#74796D] uppercase block">IATF Anterior</span>
+              <span className="font-bold text-[#24382C]">{animalActivo.iatf_estado || '—'}</span>
+            </div>
+            <div className="p-2.5 bg-[#F7F7F2] rounded-xl border border-[#DDDCD1]/60">
+              <span className="text-[10px] text-[#74796D] uppercase block">Toro IATF</span>
+              <span className="font-bold font-mono text-[#52849A]">{animalActivo.toro_iatf || '—'}</span>
+            </div>
+            <div className="p-2.5 bg-[#F7F7F2] rounded-xl border border-[#DDDCD1]/60">
+              <span className="text-[10px] text-[#74796D] uppercase block">Ecografía</span>
+              <span className={`font-bold ${animalActivo.eco_diagnostico === 'P' ? 'text-[#38845A]' : animalActivo.eco_diagnostico === 'V' ? 'text-[#C65B50]' : 'text-[#24382C]'}`}>
+                {animalActivo.eco_diagnostico === 'P' ? 'Preñada (P)' : animalActivo.eco_diagnostico === 'V' ? 'Vacía (V)' : animalActivo.eco_diagnostico || '—'}
+              </span>
+            </div>
+            <div className="p-2.5 bg-[#F7F7F2] rounded-xl border border-[#DDDCD1]/60">
+              <span className="text-[10px] text-[#74796D] uppercase block">Padre Repaso</span>
+              <span className="font-bold text-[#24382C]">{animalActivo.padre_repaso || '—'}</span>
+            </div>
+            <div className="p-2.5 bg-[#F7F7F2] rounded-xl border border-[#DDDCD1]/60">
+              <span className="text-[10px] text-[#74796D] uppercase block">IATF Actual</span>
+              <span className="font-bold font-mono text-[#38845A]">{animalActivo.iatf_campana_actual || '—'}</span>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* LÍNEA DE TIEMPO: HISTORIAL DE PESADAS & SANIDAD */}

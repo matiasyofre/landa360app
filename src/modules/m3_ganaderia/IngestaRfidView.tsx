@@ -6,8 +6,16 @@
 
 import React, { useState } from 'react';
 import { ganaderiaService } from '../../services/ganaderiaService';
-import { InconsistenciaGanadera, Rodeo, PotreroGanadero, Animal, LecturaRFID } from '../../types/ganaderia';
-import { Cpu, UploadCloud, AlertTriangle, CheckCircle2, ShieldAlert, Check, Database, Scale, Heart } from 'lucide-react';
+import { parsearPlanillaRodeoCriaXlsx } from '../../services/ganaderiaXlsxService';
+import {
+  InconsistenciaGanadera,
+  Rodeo,
+  PotreroGanadero,
+  Animal,
+  LecturaRFID,
+  LecturaRodeoCriaXlsx,
+} from '../../types/ganaderia';
+import { Cpu, UploadCloud, AlertTriangle, CheckCircle2, ShieldAlert, Check, Database, Scale, Heart, FileSpreadsheet } from 'lucide-react';
 
 interface Props {
   onLecturaConsolidada?: () => void;
@@ -26,6 +34,25 @@ export const IngestaRfidView: React.FC<Props> = ({ onLecturaConsolidada }) => {
     lecturas: LecturaRFID[];
     inconsistencias: InconsistenciaGanadera[];
   } | null>(null);
+
+  // Estado específico para planillas Excel (.xlsx) de Rodeo de Cría / IATF / Bastón
+  const [xlsxBuffer, setXlsxBuffer] = useState<ArrayBuffer | null>(null);
+  const [resultadoXlsx, setResultadoXlsx] = useState<{
+    hojasDisponibles: string[];
+    hojaSeleccionada: string;
+    lecturas: LecturaRodeoCriaXlsx[];
+    inconsistencias: InconsistenciaGanadera[];
+    resumen: {
+      totalMadres: number;
+      conIatf: number;
+      prenadasEco: number;
+      vaciasEco: number;
+      conTerneroAlPie: number;
+    };
+  } | null>(null);
+  const [crearTernerosAlPie, setCrearTernerosAlPie] = useState<boolean>(true);
+  const [errorCarga, setErrorCarga] = useState<string | null>(null);
+  const [resumenConsolidadoXlsx, setResumenConsolidadoXlsx] = useState<string | null>(null);
 
   const [consolidadoExitoso, setConsolidadoExitoso] = useState(false);
 
@@ -56,6 +83,9 @@ export const IngestaRfidView: React.FC<Props> = ({ onLecturaConsolidada }) => {
     setCsvText(raw);
     setNombreArchivo('Tru-Test_2026-08-14_Sesion4.csv');
     setConsolidadoExitoso(false);
+    setResultadoXlsx(null);
+    setXlsxBuffer(null);
+    setErrorCarga(null);
     const parsed = ganaderiaService.parsearLecturaBastones(raw);
     setResultadoParser(parsed);
   };
@@ -92,15 +122,38 @@ export const IngestaRfidView: React.FC<Props> = ({ onLecturaConsolidada }) => {
     setCsvText(raw);
     setNombreArchivo('Tru-Test_2026-10-01_COLOC_VQ.csv');
     setConsolidadoExitoso(false);
+    setResultadoXlsx(null);
+    setXlsxBuffer(null);
+    setErrorCarga(null);
     const parsed = ganaderiaService.parsearLecturaBastones(raw);
     setResultadoParser(parsed);
   };
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setNombreArchivo(file.name);
     setConsolidadoExitoso(false);
+    setErrorCarga(null);
+    setResumenConsolidadoXlsx(null);
+
+    if (file.name.toLowerCase().endsWith('.xlsx')) {
+      try {
+        const buffer = await file.arrayBuffer();
+        setXlsxBuffer(buffer);
+        setCsvText('');
+        setResultadoParser(null);
+        const parsed = await parsearPlanillaRodeoCriaXlsx(buffer);
+        setResultadoXlsx(parsed);
+      } catch (err: any) {
+        setResultadoXlsx(null);
+        setErrorCarga(err?.message || 'No se pudo leer el archivo Excel (.xlsx) de rodeo.');
+      }
+      return;
+    }
+
+    setXlsxBuffer(null);
+    setResultadoXlsx(null);
     const reader = new FileReader();
     reader.onload = (event) => {
       const content = event.target?.result as string;
@@ -109,6 +162,151 @@ export const IngestaRfidView: React.FC<Props> = ({ onLecturaConsolidada }) => {
       setResultadoParser(parsed);
     };
     reader.readAsText(file);
+  };
+
+  const handleCambiarHojaXlsx = async (sheetName: string) => {
+    if (!xlsxBuffer) return;
+    setErrorCarga(null);
+    setConsolidadoExitoso(false);
+    setResumenConsolidadoXlsx(null);
+    try {
+      const parsed = await parsearPlanillaRodeoCriaXlsx(xlsxBuffer, sheetName);
+      setResultadoXlsx(parsed);
+    } catch (err: any) {
+      setErrorCarga(err?.message || `No se pudo leer la hoja "${sheetName}".`);
+    }
+  };
+
+  const handleConsolidarXlsxEnStock = () => {
+    if (!resultadoXlsx || resultadoXlsx.lecturas.length === 0) return;
+
+    const categorias = ganaderiaService.getCategorias();
+    const catVaca =
+      categorias.find((c) => c.nombre.toLowerCase().includes('vaca')) || categorias[0];
+    const catTernero =
+      categorias.find((c) => c.nombre.toLowerCase().includes('ternero')) ||
+      categorias.find((c) => c.factor_ev < 0.7) ||
+      categorias[0];
+    const catTernera =
+      categorias.find((c) => c.nombre.toLowerCase().includes('ternera')) || catTernero;
+    const rodObj = rodeos.find((r) => r.id === rodeoSeleccionado);
+    const potObj = potreros.find((p) => p.id === potreroSeleccionado);
+
+    let madresProcesadas = 0;
+    let ternerosCreados = 0;
+
+    resultadoXlsx.lecturas.forEach((l) => {
+      const animalesActuales = ganaderiaService.getAnimales();
+      const eidKey = l.eid.replace(/\s+/g, '');
+      const madreExist = animalesActuales.find(
+        (a) =>
+          (eidKey && a.caravana_rfid?.replace(/\s+/g, '') === eidKey) ||
+          (l.vid && a.caravana_visual === l.vid)
+      );
+
+      const tactoFinal =
+        l.tacto ||
+        (l.ecoDiagnostico === 'P'
+          ? 'PREÑADA (Eco)'
+          : l.ecoDiagnostico === 'V'
+          ? 'VACÍA (Eco)'
+          : madreExist?.tacto);
+
+      if (madreExist) {
+        ganaderiaService.saveAnimal({
+          ...madreExist,
+          rp: l.rp ?? madreExist.rp,
+          raza: l.raza || madreExist.raza,
+          rodeo_id: rodeoSeleccionado || madreExist.rodeo_id,
+          rodeo_nombre: rodObj?.nombre || madreExist.rodeo_nombre,
+          potrero_id: potreroSeleccionado || madreExist.potrero_id,
+          potrero_nombre: potObj?.nombre || madreExist.potrero_nombre,
+          iatf_estado: l.iatfEstado ?? madreExist.iatf_estado,
+          toro_iatf: l.toroIatf ?? madreExist.toro_iatf,
+          eco_diagnostico: l.ecoDiagnostico ?? madreExist.eco_diagnostico,
+          tacto: tactoFinal,
+          padre_repaso: l.padreRepaso ?? madreExist.padre_repaso,
+          iatf_campana_actual: l.iatfCampanaActual ?? madreExist.iatf_campana_actual,
+          notas: l.nota ?? madreExist.notas,
+        });
+      } else {
+        ganaderiaService.saveAnimal({
+          id: `animal_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+          tenant_id: 'default',
+          caravana_rfid: l.eid || undefined,
+          caravana_visual: l.vid,
+          rp: l.rp,
+          categoria_id: catVaca?.id || '',
+          categoria_nombre: catVaca?.nombre || 'Vaca de Cría',
+          factor_ev: catVaca?.factor_ev || 1.0,
+          rodeo_id: rodeoSeleccionado || undefined,
+          rodeo_nombre: rodObj?.nombre,
+          potrero_id: potreroSeleccionado || undefined,
+          potrero_nombre: potObj?.nombre,
+          raza: l.raza,
+          sexo: 'Hembra',
+          peso_actual_kg: catVaca?.peso_referencia_kg || 420,
+          tacto: tactoFinal,
+          iatf_estado: l.iatfEstado,
+          toro_iatf: l.toroIatf,
+          eco_diagnostico: l.ecoDiagnostico,
+          padre_repaso: l.padreRepaso,
+          iatf_campana_actual: l.iatfCampanaActual,
+          fecha_ultima_pesada: l.fechaLectura,
+          gdp_historica_kg_dia: 0,
+          estado: 'Activo',
+          origen: 'Propio (Nacido)',
+          notas: l.nota,
+        });
+      }
+      madresProcesadas++;
+
+      // Generar Ternero al pie vinculado a su madre (sin pisar peso/sexo de la vaca)
+      if (crearTernerosAlPie && (l.criaCaravana || l.criaFechaNacimiento)) {
+        const caravanaCria = l.criaCaravana || `CRIA-${l.vid}`;
+        const actualesPostMadre = ganaderiaService.getAnimales();
+        const yaExisteCria = actualesPostMadre.some(
+          (a) =>
+            a.caravana_visual === caravanaCria &&
+            a.madre_caravana === (l.vid || l.eid)
+        );
+        if (!yaExisteCria) {
+          const esHembra = l.criaSexo === 'Hembra';
+          const catCria = esHembra ? catTernera : catTernero;
+          ganaderiaService.saveAnimal({
+            id: `cria_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+            tenant_id: 'default',
+            caravana_visual: caravanaCria,
+            categoria_id: catCria?.id || '',
+            categoria_nombre: esHembra ? 'Ternera' : 'Ternero',
+            factor_ev: catCria?.factor_ev || 0.5,
+            rodeo_id: rodeoSeleccionado || undefined,
+            rodeo_nombre: rodObj?.nombre,
+            potrero_id: potreroSeleccionado || undefined,
+            potrero_nombre: potObj?.nombre,
+            raza: l.raza,
+            sexo: l.criaSexo || 'Indefinido',
+            fecha_nacimiento: l.criaFechaNacimiento,
+            peso_actual_kg: l.criaPesoNacerKg || 30,
+            fecha_ultima_pesada: l.criaFechaNacimiento || l.fechaLectura,
+            gdp_historica_kg_dia: 0,
+            estado: 'Activo',
+            origen: 'Propio (Nacido)',
+            madre_caravana: l.vid || l.eid,
+            padre_caravana: l.toroIatf || l.padreRepaso || undefined,
+            notas: `Cría al pie importada de ${nombreArchivo} (Madre RP: ${l.rp || l.vid})`,
+          });
+          ternerosCreados++;
+        }
+      }
+    });
+
+    setConsolidadoExitoso(true);
+    setResumenConsolidadoXlsx(
+      `${madresProcesadas} madres actualizadas/creadas` +
+        (ternerosCreados > 0 ? ` + ${ternerosCreados} terneros vinculados` : '')
+    );
+    onLecturaConsolidada?.();
   };
 
   const handleProcesar = () => {
@@ -272,23 +470,62 @@ export const IngestaRfidView: React.FC<Props> = ({ onLecturaConsolidada }) => {
 
             {/* Zona Dropfile */}
             <div className="mt-4 pt-4 border-t border-[#DDDCD1]">
-              <label className="block font-semibold text-[#343B2D] mb-2">Subir Archivo CSV Tru-Test</label>
+              <label className="block font-semibold text-[#343B2D] mb-2">
+                Subir Archivo Tru-Test (.csv) o Planilla Rodeo Cría / IATF (.xlsx)
+              </label>
               <div className="border-2 border-dashed border-[#DDDCD1] hover:border-[#83A653] rounded-xl p-4 text-center cursor-pointer bg-[#F7F7F2]/50 transition-colors relative">
                 <input
                   type="file"
-                  accept=".csv,.txt,.tsv"
+                  accept=".csv,.txt,.tsv,.xlsx"
                   onChange={handleFileUpload}
                   className="absolute inset-0 opacity-0 cursor-pointer"
                 />
                 <UploadCloud className="w-8 h-8 text-[#83A653] mx-auto mb-2" />
                 <span className="text-xs font-bold text-[#24382C] block">
-                  {nombreArchivo || 'Arrastre su archivo Tru-Test aquí'}
+                  {nombreArchivo || 'Arrastre su archivo .csv o .xlsx aquí'}
                 </span>
                 <span className="text-[10px] text-[#74796D] block mt-1">
-                  Reconoce EID, VID, Date, Time, NOTA, Condición y Tacto
+                  Soporta sesiones Tru-Test (.csv) y planillas de Cría/IATF/Bastón (.xlsx)
                 </span>
               </div>
             </div>
+
+            {resultadoXlsx && resultadoXlsx.hojasDisponibles.length > 1 && (
+              <div>
+                <label className="block font-semibold text-[#343B2D] mb-1">Hoja del Excel (.xlsx)</label>
+                <select
+                  value={resultadoXlsx.hojaSeleccionada}
+                  onChange={(e) => handleCambiarHojaXlsx(e.target.value)}
+                  className="w-full px-3 py-2 border border-[#DDDCD1] rounded-lg focus:outline-none focus:border-[#83A653] font-mono"
+                >
+                  {resultadoXlsx.hojasDisponibles.map((h) => (
+                    <option key={h} value={h}>
+                      {h}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {resultadoXlsx && (
+              <label className="flex items-start gap-2 p-2.5 rounded-xl bg-[#F7F7F2] border border-[#DDDCD1] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={crearTernerosAlPie}
+                  onChange={(e) => setCrearTernerosAlPie(e.target.checked)}
+                  className="mt-0.5 accent-[#83A653]"
+                />
+                <span className="text-[11px] text-[#24382C] leading-snug">
+                  <strong>Generar terneros al pie vinculados a su madre</strong> (usa columnas FN, PESO, SEXO y N° CARAVAN sin pisar el peso de la vaca).
+                </span>
+              </label>
+            )}
+
+            {errorCarga && (
+              <div className="p-2.5 rounded-xl bg-[#C65B50]/10 border border-[#C65B50]/40 text-[#C65B50] text-[11px] font-semibold">
+                {errorCarga}
+              </div>
+            )}
 
             <button
               onClick={handleProcesar}
@@ -303,7 +540,172 @@ export const IngestaRfidView: React.FC<Props> = ({ onLecturaConsolidada }) => {
 
         {/* PANEL CENTRAL Y DERECHO: RESULTADOS & AUDITORÍA PREVENTIVA */}
         <div className="lg:col-span-2 space-y-4">
-          {resultadoParser ? (
+          {resultadoXlsx ? (
+            <div className="space-y-4">
+              {/* RESUMEN REPRODUCTIVO DEL EXCEL */}
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                <div className="bg-white p-3 rounded-xl border border-[#DDDCD1] text-center">
+                  <span className="text-[10px] uppercase font-bold text-[#74796D] block">Madres</span>
+                  <span className="text-lg font-black font-mono text-[#24382C]">{resultadoXlsx.resumen.totalMadres}</span>
+                </div>
+                <div className="bg-white p-3 rounded-xl border border-[#DDDCD1] text-center">
+                  <span className="text-[10px] uppercase font-bold text-[#74796D] block">Con IATF</span>
+                  <span className="text-lg font-black font-mono text-[#52849A]">{resultadoXlsx.resumen.conIatf}</span>
+                </div>
+                <div className="bg-white p-3 rounded-xl border border-[#DDDCD1] text-center">
+                  <span className="text-[10px] uppercase font-bold text-[#74796D] block">Preñadas (Eco P)</span>
+                  <span className="text-lg font-black font-mono text-[#38845A]">{resultadoXlsx.resumen.prenadasEco}</span>
+                </div>
+                <div className="bg-white p-3 rounded-xl border border-[#DDDCD1] text-center">
+                  <span className="text-[10px] uppercase font-bold text-[#74796D] block">Vacías (Eco V)</span>
+                  <span className="text-lg font-black font-mono text-[#C65B50]">{resultadoXlsx.resumen.vaciasEco}</span>
+                </div>
+                <div className="bg-white p-3 rounded-xl border border-[#DDDCD1] text-center">
+                  <span className="text-[10px] uppercase font-bold text-[#74796D] block">Terneros al pie</span>
+                  <span className="text-lg font-black font-mono text-[#83A653]">{resultadoXlsx.resumen.conTerneroAlPie}</span>
+                </div>
+              </div>
+
+              {/* ALERTA DE INCONSISTENCIAS XLSX (FN-3.5) */}
+              {resultadoXlsx.inconsistencias.length > 0 ? (
+                <div className="bg-[#C65B50]/10 border border-[#C65B50]/30 rounded-2xl p-4">
+                  <div className="flex items-center gap-2 mb-2 text-[#C65B50]">
+                    <ShieldAlert className="w-5 h-5 font-bold" />
+                    <h4 className="font-bold text-sm">
+                      FN-3.5: Auditoría de Planilla Excel ({resultadoXlsx.inconsistencias.length} alertas detectadas)
+                    </h4>
+                  </div>
+                  <div className="space-y-1.5 max-h-36 overflow-y-auto">
+                    {resultadoXlsx.inconsistencias.map((inc, i) => (
+                      <div key={i} className="bg-white p-2 rounded-xl border border-[#C65B50]/30 flex items-start gap-2 text-xs">
+                        <AlertTriangle className="w-4 h-4 text-[#C65B50] flex-shrink-0 mt-0.5" />
+                        <div>
+                          <span className="font-bold font-mono text-[#24382C] mr-2">[{inc.caravana}]</span>
+                          <span className="text-[#343B2D]">{inc.descripcion}</span>
+                          {inc.fila && <span className="text-[10px] text-[#74796D] ml-2">(Fila {inc.fila})</span>}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <div className="bg-[#38845A]/10 border border-[#38845A]/30 rounded-2xl p-4 flex items-center gap-3">
+                  <CheckCircle2 className="w-5 h-5 text-[#38845A]" />
+                  <div>
+                    <h4 className="font-bold text-xs text-[#38845A]">Planilla de Cría Verificada</h4>
+                    <p className="text-[11px] text-[#343B2D]">
+                      Se leyeron {resultadoXlsx.lecturas.length} vacas madres sin inconsistencias críticas.
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {/* TABLA DE VISTA PREVIA XLSX */}
+              <div className="bg-[#FFFFFF] rounded-2xl border border-[#DDDCD1] p-4 shadow-sm">
+                <div className="flex flex-wrap justify-between items-center gap-2 mb-3">
+                  <div>
+                    <h4 className="font-bold text-xs text-[#24382C] uppercase tracking-wider flex items-center gap-1.5">
+                      <FileSpreadsheet className="w-4 h-4 text-[#83A653]" />
+                      Planilla Rodeo Cría / IATF — Hoja "{resultadoXlsx.hojaSeleccionada}" ({resultadoXlsx.lecturas.length} madres)
+                    </h4>
+                    <span className="text-[11px] text-[#74796D]">{nombreArchivo}</span>
+                  </div>
+
+                  {!consolidadoExitoso ? (
+                    <button
+                      onClick={handleConsolidarXlsxEnStock}
+                      className="px-4 py-2 bg-[#24382C] hover:bg-[#38845A] text-white text-xs font-bold rounded-xl transition-all shadow-sm flex items-center gap-1.5"
+                    >
+                      <Database className="w-3.5 h-3.5" />
+                      Consolidar Madres{crearTernerosAlPie ? ' y Terneros' : ''} en Stock
+                    </button>
+                  ) : (
+                    <span className="px-3 py-1.5 bg-[#38845A]/15 text-[#38845A] font-bold text-xs rounded-xl flex items-center gap-1.5">
+                      <Check className="w-4 h-4" />
+                      {resumenConsolidadoXlsx || 'Consolidado'}
+                    </span>
+                  )}
+                </div>
+
+                <div className="overflow-x-auto max-h-80">
+                  <table className="w-full text-left text-xs text-[#343B2D]">
+                    <thead className="bg-[#F7F7F2] text-[#74796D] uppercase text-[10px] tracking-wider sticky top-0 border-b border-[#DDDCD1]">
+                      <tr>
+                        <th className="py-2 px-2.5">Vaca (VID / RP)</th>
+                        <th className="py-2 px-2.5">Raza</th>
+                        <th className="py-2 px-2.5">IATF / Toro</th>
+                        <th className="py-2 px-2.5 text-center">Eco</th>
+                        <th className="py-2 px-2.5">IATF Actual</th>
+                        <th className="py-2 px-2.5">Ternero al Pie (Carav / FN / Peso)</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#DDDCD1]">
+                      {resultadoXlsx.lecturas.slice(0, 80).map((lec, idx) => (
+                        <tr key={idx} className="hover:bg-[#F7F7F2]/60">
+                          <td className="py-2 px-2.5">
+                            <span className="px-1.5 py-0.5 bg-[#E9E5D9] rounded font-mono font-bold text-[#24382C] text-[11px]">
+                              {lec.vid}
+                            </span>
+                            {lec.rp && (
+                              <span className="ml-1.5 text-[10px] font-mono text-[#536747] font-bold">
+                                RP {lec.rp}
+                              </span>
+                            )}
+                            <span className="block text-[9px] font-mono text-[#74796D]">{lec.eid}</span>
+                          </td>
+                          <td className="py-2 px-2.5 text-[11px] font-semibold">{lec.raza}</td>
+                          <td className="py-2 px-2.5 text-[11px]">
+                            {lec.toroIatf ? (
+                              <span className="font-bold text-[#24382C]">{lec.toroIatf}</span>
+                            ) : (
+                              <span className="text-gray-400">—</span>
+                            )}
+                            {lec.iatfEstado && (
+                              <span className="block text-[10px] text-[#74796D]">IATF: {lec.iatfEstado}</span>
+                            )}
+                          </td>
+                          <td className="py-2 px-2.5 text-center">
+                            {lec.ecoDiagnostico ? (
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                  lec.ecoDiagnostico === 'P'
+                                    ? 'bg-[#38845A]/15 text-[#38845A]'
+                                    : 'bg-[#C65B50]/15 text-[#C65B50]'
+                                }`}
+                              >
+                                {lec.ecoDiagnostico === 'P' ? 'Preñada' : lec.ecoDiagnostico === 'V' ? 'Vacía' : lec.ecoDiagnostico}
+                              </span>
+                            ) : (
+                              '—'
+                            )}
+                          </td>
+                          <td className="py-2 px-2.5 text-[11px] font-bold text-[#52849A]">
+                            {lec.iatfCampanaActual || '—'}
+                          </td>
+                          <td className="py-2 px-2.5 text-[11px] font-mono">
+                            {lec.criaCaravana || lec.criaFechaNacimiento ? (
+                              <span>
+                                <strong>#{lec.criaCaravana || 's/n'}</strong> ({lec.criaSexo === 'Hembra' ? 'H' : lec.criaSexo === 'Macho' ? 'M' : '?'})
+                                {lec.criaPesoNacerKg ? ` • ${lec.criaPesoNacerKg} kg` : ''}
+                                {lec.criaFechaNacimiento ? ` • ${lec.criaFechaNacimiento}` : ''}
+                              </span>
+                            ) : (
+                              <span className="text-gray-400">—</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  {resultadoXlsx.lecturas.length > 80 && (
+                    <p className="text-[10px] text-[#74796D] text-center py-2">
+                      Mostrando las primeras 80 de {resultadoXlsx.lecturas.length} madres (todas se consolidarán al confirmar).
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+          ) : resultadoParser ? (
             <div className="space-y-4">
               {/* ALERTA DE INCONSISTENCIAS (FN-3.5) */}
               {resultadoParser.inconsistencias.length > 0 ? (
