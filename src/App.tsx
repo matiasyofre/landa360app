@@ -15,9 +15,11 @@ import { ModuloClimaMaquinariaHub } from './modules/m6_clima_maquinaria/ModuloCl
 import { LockScreen } from './modules/m1_nucleo/LockScreen';
 import { useInactivityLock } from './hooks/useInactivityLock';
 import { FloatingDockNav, LANDA_MODULES_META, NavModuleKey } from './components/FloatingDockNav';
+import { ModuleHeaderNav } from './components/ModuleHeaderNav';
 import {
   Building2,
   Wifi,
+  Shield,
   ShieldCheck,
   Users,
   FileText,
@@ -211,99 +213,52 @@ function DashboardView() {
         {moduloActivo === 'M2' && isModuleEnabled('M2') && <ModuloAgricolaHub />}
 
         {/* ================================================================== */}
-        {/* VISTAS DEL MÓDULO 1: SEGURIDAD & RLS                               */}
+        {/* VISTAS DEL MÓDULO 1: SEGURIDAD & EQUIPO                            */}
         {/* ================================================================== */}
         {moduloActivo === 'M1' && isModuleEnabled('M1') && (
           <div className="space-y-6">
-            {/* Banner del Establecimiento M1 */}
-            <div className="bg-campo-card p-6 rounded-2xl border border-campo-borde shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="font-mono text-xs font-bold text-campo-oliva uppercase tracking-wider">
-                    M1: Núcleo del Sistema & Seguridad
-                  </span>
-                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-campo-arena text-campo-bosque border border-campo-borde font-semibold">
-                    Aislamiento RLS Activo
-                  </span>
+            <ModuleHeaderNav
+              icon={Shield}
+              title="Administración & Seguridad"
+              subtitle={`Gestión de colaboradores, roles dinámicos, privacidad de costos y auditoría inmutable de ${tenant.nombreFantasia}.`}
+              statusBadge="Aislamiento RLS Activo"
+              rightSlot={
+                <div className="flex items-center gap-3 text-xs font-mono bg-[#F7F7F2] px-4 py-2.5 rounded-2xl border border-[#DDDCD1]">
+                  <div>
+                    <span className="text-[#74796D] block text-[9px] uppercase font-semibold">Superficie</span>
+                    <span className="text-[#24382C] font-bold text-sm">{tenant.hectareasTotales || 1250} ha</span>
+                  </div>
+                  <div className="border-l border-[#DDDCD1] pl-3">
+                    <span className="text-[#74796D] block text-[9px] uppercase font-semibold">Perfil</span>
+                    <span className="text-[#38845A] font-bold text-sm capitalize">{tenant.perfilProductivo || 'Mixto'}</span>
+                  </div>
                 </div>
-                <h1 className="text-xl sm:text-2xl font-extrabold text-campo-texto tracking-tight">
-                  Consola de Administración y Seguridad
-                </h1>
-                <p className="text-xs sm:text-sm text-campo-muted max-w-3xl leading-relaxed">
-                  Gestión de colaboradores, roles dinámicos, permisos con privacidad estricta y bitácora de auditoría inmutable de {tenant.nombreFantasia}.
-                </p>
-              </div>
-
-              {/* Quick Stats del Tenant */}
-              <div className="flex items-center gap-3 self-start sm:self-auto text-xs font-mono bg-campo-arena p-3 rounded-xl border border-campo-borde">
-                <div>
-                  <span className="text-campo-muted block text-[10px] uppercase font-semibold">Superficie</span>
-                  <span className="text-campo-texto font-bold text-sm">{tenant.hectareasTotales || 1250} ha</span>
-                </div>
-                <div className="border-l border-campo-borde pl-3">
-                  <span className="text-campo-muted block text-[10px] uppercase font-semibold">Perfil</span>
-                  <span className="text-campo-oliva font-bold text-sm capitalize">{tenant.perfilProductivo || 'Mixto'}</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Pestañas de Navegación Oficiales del Módulo 1 */}
-            <div className="flex items-center gap-2 border-b border-campo-borde pb-2 overflow-x-auto">
-              <button
-                onClick={() => setActiveTab('colaboradores')}
-                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap ${activeTab === 'colaboradores'
-                  ? 'bg-campo-verde text-white shadow-sm'
-                  : 'bg-campo-card text-campo-muted hover:text-campo-texto border border-campo-borde'
-                  }`}
-              >
-                <Users className="w-4 h-4" />
-                <span>Colaboradores (FN-1.2)</span>
-              </button>
-
-              <button
-                onClick={() => setActiveTab('roles')}
-                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap ${activeTab === 'roles'
-                  ? 'bg-campo-verde text-white shadow-sm'
-                  : 'bg-campo-card text-campo-muted hover:text-campo-texto border border-campo-borde'
-                  }`}
-              >
-                <ShieldCheck className="w-4 h-4" />
-                <span>Roles y Permisos (FN-1.2 & FN-1.3)</span>
-              </button>
-
-              <button
-                onClick={() => setActiveTab('auditoria')}
-                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap ${activeTab === 'auditoria'
-                  ? 'bg-campo-verde text-white shadow-sm'
-                  : 'bg-campo-card text-campo-muted hover:text-campo-texto border border-campo-borde'
-                  }`}
-              >
-                <FileText className="w-4 h-4" />
-                <span>Bitácora de Auditoría (FN-1.4)</span>
-              </button>
-
-              <button
-                onClick={() => setActiveTab('respaldo')}
-                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap ${activeTab === 'respaldo'
-                  ? 'bg-campo-verde text-white shadow-sm'
-                  : 'bg-campo-card text-campo-muted hover:text-campo-texto border border-campo-borde'
-                  }`}
-              >
-                <Download className="w-4 h-4" />
-                <span>Respaldo en 1 Clic (FN-1.5)</span>
-              </button>
-
-              <button
-                onClick={() => setActiveTab('parametros_agricolas')}
-                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap ${activeTab === 'parametros_agricolas'
-                  ? 'bg-campo-verde text-white shadow-sm'
-                  : 'bg-campo-card text-campo-muted hover:text-campo-texto border border-campo-borde'
-                  }`}
-              >
-                <Sprout className="w-4 h-4" />
-                <span>Cultivos & Campañas</span>
-              </button>
-            </div>
+              }
+              activeTab={activeTab}
+              onTabChange={setActiveTab}
+              groups={[
+                {
+                  id: 'equipo',
+                  tabs: [
+                    { id: 'colaboradores', label: 'Colaboradores', icon: Users },
+                    { id: 'roles', label: 'Roles y Permisos', icon: ShieldCheck },
+                  ],
+                },
+                {
+                  id: 'gobierno',
+                  tabs: [
+                    { id: 'auditoria', label: 'Auditoría', icon: FileText },
+                    { id: 'respaldo', label: 'Respaldo', icon: Download },
+                  ],
+                },
+                {
+                  id: 'parametros',
+                  tabs: [
+                    { id: 'parametros_agricolas', label: 'Cultivos & Campañas', icon: Sprout },
+                  ],
+                },
+              ]}
+            />
 
             {/* Vistas Módulo 1 */}
             {activeTab === 'colaboradores' && <ColaboradoresManager />}

@@ -7,6 +7,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { ModuleHeaderNav } from '../../components/ModuleHeaderNav';
 import { climaMaquinariaService } from '../../services/climaMaquinariaService';
 import { PluviometroLluviasView } from './PluviometroLluviasView';
 import { EventosAdversosView } from './EventosAdversosView';
@@ -58,28 +59,12 @@ export const ModuloClimaMaquinariaHub: React.FC<Props> = ({ canViewFinancials = 
 
   return (
     <div className="space-y-6">
-      {/* HEADER PRINCIPAL M6 */}
-      <div className="bg-[#FFFFFF] p-6 rounded-3xl border border-[#DDDCD1] shadow-sm">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-[#DDDCD1]">
-          <div>
-            <div className="flex items-center gap-2 mb-1">
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#83A653]/15 text-[#38845A]">
-                MÓDULO 6
-              </span>
-              <span className="text-xs text-[#74796D]">•</span>
-              <span className="text-xs font-semibold text-[#536747]">
-                8 Funcionalidades Activas (FN-6.1 a FN-6.8)
-              </span>
-            </div>
-            <h1 className="text-2xl font-black text-[#24382C] tracking-tight">
-              Clima, Pluviometría 12M, Maquinaria & Nómina Rural
-            </h1>
-            <p className="text-xs text-[#74796D] mt-1 max-w-2xl">
-              Pluviómetro digital offline con comparativa vs media 10 años, siniestros climáticos, pronóstico Open-Meteo por coordenadas del campo, mantenimiento preventivo por horómetro y control legal de ART.
-            </p>
-          </div>
-
-          {/* Resumen Rápido M6 */}
+      {/* HEADER Y NAVEGACIÓN UNIFICADA M6 */}
+      <ModuleHeaderNav<TabM6>
+        icon={CloudRain}
+        title="Clima, Maquinaria & Nómina"
+        subtitle="Pluviómetro offline 12M, eventos adversos, pronóstico Open-Meteo, mantenimiento por horómetro y control ART."
+        rightSlot={
           <div className="flex flex-wrap items-center gap-3 bg-[#F7F7F2] px-4 py-2.5 rounded-2xl border border-[#DDDCD1] text-xs font-mono">
             <div>
               <span className="text-[9px] uppercase text-[#74796D] block">Lluvia 30d</span>
@@ -96,94 +81,42 @@ export const ModuloClimaMaquinariaHub: React.FC<Props> = ({ canViewFinancials = 
               </div>
             )}
           </div>
-        </div>
-
-        {/* BARRA DE NAVEGACIÓN AGRUPADA POR BLOQUES */}
-        <div className="flex flex-wrap items-center gap-1.5 pt-4 text-xs font-bold">
-          <span className="text-[10px] uppercase text-[#74796D] font-mono px-2 py-1 bg-[#E9E5D9] rounded-md mr-1">
-            Bloque A: Clima
-          </span>
-          <button
-            onClick={() => setActiveTab('pluviometro')}
-            className={`flex items-center gap-1.5 px-3 py-2 rounded-xl transition-all ${
-              activeTab === 'pluviometro'
-                ? 'bg-[#83A653] text-white shadow-sm'
-                : 'text-[#343B2D] hover:bg-[#F7F7F2]'
-            }`}
-          >
-            <CloudRain className="w-3.5 h-3.5" />
-            FN-6.1 & 6.2 Lluvias 12M
-          </button>
-
-          <button
-            onClick={() => setActiveTab('eventos')}
-            className={`flex items-center gap-1.5 px-3 py-2 rounded-xl transition-all ${
-              activeTab === 'eventos'
-                ? 'bg-[#83A653] text-white shadow-sm'
-                : 'text-[#343B2D] hover:bg-[#F7F7F2]'
-            }`}
-          >
-            <CloudLightning className="w-3.5 h-3.5" />
-            FN-6.3 Granizo / Heladas
-          </button>
-
-          <button
-            onClick={() => setActiveTab('pronostico')}
-            className={`flex items-center gap-1.5 px-3 py-2 rounded-xl transition-all ${
-              activeTab === 'pronostico'
-                ? 'bg-[#83A653] text-white shadow-sm'
-                : 'text-[#343B2D] hover:bg-[#F7F7F2]'
-            }`}
-          >
-            <Sun className="w-3.5 h-3.5" />
-            FN-6.4 Pronóstico 7d
-          </button>
-
-          <span className="text-[10px] uppercase text-[#74796D] font-mono px-2 py-1 bg-[#E9E5D9] rounded-md mx-1">
-            Bloque B: Flota
-          </span>
-          <button
-            onClick={() => setActiveTab('maquinaria')}
-            className={`flex items-center gap-1.5 px-3 py-2 rounded-xl transition-all ${
-              activeTab === 'maquinaria'
-                ? 'bg-[#83A653] text-white shadow-sm'
-                : 'text-[#343B2D] hover:bg-[#F7F7F2]'
-            }`}
-          >
-            <Wrench className="w-3.5 h-3.5" />
-            FN-6.5 a 6.7 Maquinaria & Service
-            {alertasServiceTotal > 0 && (
-              <span
-                className={`px-1.5 py-0.2 rounded-full text-[10px] text-white font-mono ${
-                  resumen.maquinasServiceVencido > 0 ? 'bg-[#C65B50]' : 'bg-[#D9A441]'
-                }`}
-              >
-                {alertasServiceTotal}
-              </span>
-            )}
-          </button>
-
-          <span className="text-[10px] uppercase text-[#74796D] font-mono px-2 py-1 bg-[#E9E5D9] rounded-md mx-1">
-            Bloque C: RRHH
-          </span>
-          <button
-            onClick={() => setActiveTab('nomina')}
-            className={`flex items-center gap-1.5 px-3 py-2 rounded-xl transition-all ${
-              activeTab === 'nomina'
-                ? 'bg-[#83A653] text-white shadow-sm'
-                : 'text-[#343B2D] hover:bg-[#F7F7F2]'
-            }`}
-          >
-            <Users className="w-3.5 h-3.5" />
-            FN-6.8 Nómina & ART
-            {resumen.prestadoresArtVencida > 0 && (
-              <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-[#C65B50] text-white font-mono">
-                {resumen.prestadoresArtVencida}
-              </span>
-            )}
-          </button>
-        </div>
-      </div>
+        }
+        activeTab={activeTab}
+        onTabChange={setActiveTab}
+        groups={[
+          {
+            id: 'clima',
+            tabs: [
+              { id: 'pluviometro', label: 'Lluvias 12M', icon: CloudRain },
+              { id: 'eventos', label: 'Eventos Adversos', icon: CloudLightning },
+              { id: 'pronostico', label: 'Pronóstico 7d', icon: Sun },
+            ],
+          },
+          {
+            id: 'flota',
+            tabs: [
+              {
+                id: 'maquinaria',
+                label: 'Maquinaria & Service',
+                icon: Wrench,
+                badge: alertasServiceTotal > 0 ? alertasServiceTotal : undefined,
+              },
+            ],
+          },
+          {
+            id: 'rrhh',
+            tabs: [
+              {
+                id: 'nomina',
+                label: 'Nómina & ART',
+                icon: Users,
+                badge: resumen.prestadoresArtVencida > 0 ? resumen.prestadoresArtVencida : undefined,
+              },
+            ],
+          },
+        ]}
+      />
 
       {/* CONTENIDO DE PESTAÑA ACTIVA */}
       {activeTab === 'pluviometro' && (

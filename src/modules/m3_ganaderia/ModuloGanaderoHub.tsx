@@ -4,6 +4,7 @@
 // ==============================================================================
 
 import React, { useState } from 'react';
+import { ModuleHeaderNav } from '../../components/ModuleHeaderNav';
 import { GanaderiaParamManager } from './GanaderiaParamManager';
 import { InventarioRodeosView } from './InventarioRodeosView';
 import { PotrerosCargaView } from './PotrerosCargaView';
@@ -14,6 +15,7 @@ import { PlanSanitarioView } from './PlanSanitarioView';
 import { CostosGanaderosView } from './CostosGanaderosView';
 import { Animal } from '../../types/ganaderia';
 import {
+  Beef,
   Users,
   Compass,
   Cpu,
@@ -21,7 +23,7 @@ import {
   Scale,
   HeartPulse,
   DollarSign,
-  Settings
+  Settings,
 } from 'lucide-react';
 
 interface Props {
@@ -45,134 +47,52 @@ export const ModuloGanaderoHub: React.FC<Props> = ({ canViewFinancials = true })
 
   return (
     <div className="space-y-6">
-      {/* HEADER PRINCIPAL M3 */}
-      <div className="bg-[#FFFFFF] p-6 rounded-3xl border border-[#DDDCD1] shadow-sm">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 border-b border-[#DDDCD1]">
-          <div>
-            <div className="flex items-center gap-2 mb-1">
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#83A653]/15 text-[#38845A]">
-                MÓDULO 3
-              </span>
-              <span className="text-xs text-[#74796D]">•</span>
-              <span className="text-xs font-semibold text-[#536747]">9 Funcionalidades Activas</span>
-            </div>
-            <h1 className="text-2xl font-black text-[#24382C] tracking-tight">
-              Ganadería de Precisión & Trazabilidad RFID
-            </h1>
-            <p className="text-xs text-[#74796D] mt-1 max-w-2xl">
-              Control de existencias por rodeo, cálculo de carga en Equivalentes Vaca (EV/ha), ingesta de bastones electrónicos, pesadas con Ganancia Diaria de Peso (GDP) y costeo $/kg.
-            </p>
-          </div>
-
-          {/* Botón rápido a configuración de maestros */}
+      {/* HEADER Y NAVEGACIÓN UNIFICADA M3 */}
+      <ModuleHeaderNav
+        icon={Beef}
+        title="Ganadería & Trazabilidad RFID"
+        subtitle="Control de rodeos y cría IATF, mapa táctico de potreros (EV/ha), bastón electrónico, pesadas GDP, sanidad y costos."
+        rightSlot={
           <button
+            type="button"
             onClick={() => setActiveTab('parametros')}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all border ${
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all border ${
               activeTab === 'parametros'
                 ? 'bg-[#24382C] text-white border-[#24382C] shadow-sm'
                 : 'bg-[#F7F7F2] text-[#24382C] border-[#DDDCD1] hover:bg-[#E9E5D9]'
             }`}
           >
-            <Settings className="w-4 h-4 text-[#83A653]" />
-            Maestros Paramétricos
+            <Settings className="w-3.5 h-3.5 text-[#83A653]" />
+            Parámetros
           </button>
-        </div>
-
-        {/* BARRA DE NAVEGACIÓN AGRUPADA POR BLOQUES */}
-        <div className="flex flex-wrap items-center gap-1.5 pt-4 text-xs font-bold">
-          {/* BLOQUE A */}
-          <span className="text-[10px] uppercase text-[#74796D] font-mono px-2 py-1 bg-[#E9E5D9] rounded-md mr-1">
-            Bloque A: Pastoreo
-          </span>
-          <button
-            onClick={() => setActiveTab('inventario')}
-            className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl transition-all ${
-              activeTab === 'inventario'
-                ? 'bg-[#83A653] text-white shadow-sm'
-                : 'text-[#343B2D] hover:bg-[#F7F7F2]'
-            }`}
-          >
-            <Users className="w-3.5 h-3.5" />
-            FN-3.1 Inventario
-          </button>
-          <button
-            onClick={() => setActiveTab('potreros')}
-            className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl transition-all ${
-              activeTab === 'potreros'
-                ? 'bg-[#83A653] text-white shadow-sm'
-                : 'text-[#343B2D] hover:bg-[#F7F7F2]'
-            }`}
-          >
-            <Compass className="w-3.5 h-3.5" />
-            FN-3.2 & 3.3 Potreros / EV
-          </button>
-
-          {/* BLOQUE B */}
-          <span className="text-[10px] uppercase text-[#74796D] font-mono px-2 py-1 bg-[#E9E5D9] rounded-md mx-1">
-            Bloque B: Manga RFID
-          </span>
-          <button
-            onClick={() => setActiveTab('rfid')}
-            className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl transition-all ${
-              activeTab === 'rfid'
-                ? 'bg-[#83A653] text-white shadow-sm'
-                : 'text-[#343B2D] hover:bg-[#F7F7F2]'
-            }`}
-          >
-            <Cpu className="w-3.5 h-3.5" />
-            FN-3.4 & 3.5 Bastón RFID
-          </button>
-          <button
-            onClick={() => setActiveTab('ficha')}
-            className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl transition-all ${
-              activeTab === 'ficha'
-                ? 'bg-[#83A653] text-white shadow-sm'
-                : 'text-[#343B2D] hover:bg-[#F7F7F2]'
-            }`}
-          >
-            <Award className="w-3.5 h-3.5" />
-            FN-3.7 Ficha Trazabilidad
-          </button>
-
-          {/* BLOQUE C */}
-          <span className="text-[10px] uppercase text-[#74796D] font-mono px-2 py-1 bg-[#E9E5D9] rounded-md mx-1">
-            Bloque C: Producción
-          </span>
-          <button
-            onClick={() => setActiveTab('pesadas')}
-            className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl transition-all ${
-              activeTab === 'pesadas'
-                ? 'bg-[#83A653] text-white shadow-sm'
-                : 'text-[#343B2D] hover:bg-[#F7F7F2]'
-            }`}
-          >
-            <Scale className="w-3.5 h-3.5" />
-            FN-3.6 Pesadas GDP
-          </button>
-          <button
-            onClick={() => setActiveTab('sanidad')}
-            className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl transition-all ${
-              activeTab === 'sanidad'
-                ? 'bg-[#83A653] text-white shadow-sm'
-                : 'text-[#343B2D] hover:bg-[#F7F7F2]'
-            }`}
-          >
-            <HeartPulse className="w-3.5 h-3.5" />
-            FN-3.8 Sanidad
-          </button>
-          <button
-            onClick={() => setActiveTab('costos')}
-            className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl transition-all ${
-              activeTab === 'costos'
-                ? 'bg-[#83A653] text-white shadow-sm'
-                : 'text-[#343B2D] hover:bg-[#F7F7F2]'
-            }`}
-          >
-            <DollarSign className="w-3.5 h-3.5" />
-            FN-3.9 Costos $/kg
-          </button>
-        </div>
-      </div>
+        }
+        activeTab={activeTab}
+        onTabChange={setActiveTab}
+        groups={[
+          {
+            id: 'pastoreo',
+            tabs: [
+              { id: 'inventario', label: 'Inventario', icon: Users },
+              { id: 'potreros', label: 'Potreros', icon: Compass },
+            ],
+          },
+          {
+            id: 'manga',
+            tabs: [
+              { id: 'rfid', label: 'Bastón RFID', icon: Cpu },
+              { id: 'pesadas', label: 'Pesadas GDP', icon: Scale },
+              { id: 'ficha', label: 'Ficha Animal', icon: Award },
+            ],
+          },
+          {
+            id: 'produccion',
+            tabs: [
+              { id: 'sanidad', label: 'Sanidad', icon: HeartPulse },
+              { id: 'costos', label: 'Costos $/kg', icon: DollarSign },
+            ],
+          },
+        ]}
+      />
 
       {/* RENDERIZADO CONDICIONAL DE LA VISTA SELECCIONADA */}
       <div className="transition-all duration-200">
