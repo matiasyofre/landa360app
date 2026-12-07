@@ -14,6 +14,7 @@ import { ModuloFinanzasHub } from './modules/m5_finanzas/ModuloFinanzasHub';
 import { ModuloClimaMaquinariaHub } from './modules/m6_clima_maquinaria/ModuloClimaMaquinariaHub';
 import { LockScreen } from './modules/m1_nucleo/LockScreen';
 import { useInactivityLock } from './hooks/useInactivityLock';
+import { FloatingDockNav, LANDA_MODULES_META, NavModuleKey } from './components/FloatingDockNav';
 import {
   Building2,
   Wifi,
@@ -24,17 +25,11 @@ import {
   RefreshCw,
   LogOut,
   User,
-  Sparkles,
   Sprout,
-  Tractor,
-  Shield,
-  Beef,
-  Warehouse,
-  Landmark,
-  CloudSun
+  LayoutGrid
 } from 'lucide-react';
 
-type ModuleKey = 'M1' | 'M2' | 'M3' | 'M4' | 'M5' | 'M6';
+type ModuleKey = NavModuleKey;
 const ALL_MODULES: ModuleKey[] = ['M1', 'M2', 'M3', 'M4', 'M5', 'M6'];
 
 function resolveEnabledModules(): ModuleKey[] {
@@ -58,10 +53,12 @@ const isModuleEnabled = (m: ModuleKey) => ENABLED_MODULES.includes(m);
 function DashboardView() {
   const { user, setUser, tenant, rolActivo, cambiarRolActivo, roles, puedeVerPrecios, logout } = useAuth();
   const [showWizard, setShowWizard] = useState(false);
+  const [bentoOpen, setBentoOpen] = useState(false);
   const [moduloActivo, setModuloActivo] = useState<ModuleKey>(
     ENABLED_MODULES[ENABLED_MODULES.length - 1] ?? 'M1'
   );
   const [activeTab, setActiveTab] = useState<'colaboradores' | 'roles' | 'auditoria' | 'respaldo' | 'parametros_agricolas'>('colaboradores');
+  const activeMeta = LANDA_MODULES_META.find((m) => m.key === moduloActivo) || LANDA_MODULES_META[0];
 
   // Blindaje Zero-Trust: Auto-Logout por inactividad a los 15 minutos
   const { isLocked, unlock } = useInactivityLock(15, Boolean(user && tenant));
@@ -110,9 +107,15 @@ function DashboardView() {
           <div>
             <div className="flex items-center gap-2">
               <span className="font-extrabold text-base tracking-tight text-white">Landa360</span>
-              <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-campo-verde/30 text-campo-arena border border-campo-verde/50 font-semibold">
-                Módulo 1 &bull; Seguridad & RLS
-              </span>
+              <button
+                type="button"
+                onClick={() => setBentoOpen(true)}
+                title="Cambiar módulo (Hub 360° • Ctrl+K)"
+                className="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-campo-verde/30 hover:bg-campo-verde/50 text-campo-arena border border-campo-verde/50 font-semibold transition-colors inline-flex items-center gap-1"
+              >
+                <LayoutGrid className="w-2.5 h-2.5 text-campo-verde" />
+                <span>{activeMeta.title}</span>
+              </button>
             </div>
             {/* Establecimiento activo */}
             <div className="flex items-center gap-2 text-[11px] text-campo-arena">
@@ -171,98 +174,8 @@ function DashboardView() {
         </div>
       </header>
 
-      {/* Main Body */}
-      <main className="flex-1 max-w-7xl w-full mx-auto p-4 lg:p-8 space-y-6">
-
-        {/* Selector Maestro de Módulos (Catálogo de Funcionalidades) */}
-        <div className="flex items-center gap-2 bg-campo-card p-1.5 rounded-2xl border border-campo-borde shadow-sm overflow-x-auto">
-          {isModuleEnabled('M1') && (
-            <button
-              onClick={() => setModuloActivo('M1')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap ${moduloActivo === 'M1'
-                ? 'bg-campo-bosque text-white shadow-sm'
-                : 'text-campo-muted hover:text-campo-texto hover:bg-campo-blanco'
-                }`}
-            >
-              <Shield className="w-4 h-4 text-campo-verde" />
-              <span>M1: Seguridad & RLS (6)</span>
-            </button>
-          )}
-
-          {isModuleEnabled('M2') && (
-            <button
-              onClick={() => setModuloActivo('M2')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap ${moduloActivo === 'M2'
-                ? 'bg-campo-bosque text-white shadow-sm ring-2 ring-campo-verde/50'
-                : 'text-campo-muted hover:text-campo-texto hover:bg-campo-blanco'
-                }`}
-            >
-              <Tractor className="w-4 h-4 text-campo-verde" />
-              <span>M2: Gestión Agrícola & Lotes (8)</span>
-            </button>
-          )}
-
-          {isModuleEnabled('M3') && (
-            <button
-              onClick={() => setModuloActivo('M3')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap ${moduloActivo === 'M3'
-                ? 'bg-campo-bosque text-white shadow-sm ring-2 ring-campo-verde/50'
-                : 'text-campo-muted hover:text-campo-texto hover:bg-campo-blanco'
-                }`}
-            >
-              <Beef className="w-4 h-4 text-campo-verde" />
-              <span>M3: Ganadería & RFID (9)</span>
-            </button>
-          )}
-
-          {isModuleEnabled('M4') && (
-            <button
-              onClick={() => setModuloActivo('M4')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap ${moduloActivo === 'M4'
-                ? 'bg-campo-bosque text-white shadow-sm ring-2 ring-campo-verde/50'
-                : 'text-campo-muted hover:text-campo-texto hover:bg-campo-blanco'
-                }`}
-            >
-              <Warehouse className="w-4 h-4 text-campo-verde" />
-              <span>M4: Stock & Galpón (7)</span>
-            </button>
-          )}
-
-          {isModuleEnabled('M5') && (
-            <button
-              onClick={() => setModuloActivo('M5')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap ${moduloActivo === 'M5'
-                ? 'bg-campo-bosque text-white shadow-sm ring-2 ring-campo-verde/50'
-                : 'text-campo-muted hover:text-campo-texto hover:bg-campo-blanco'
-                }`}
-            >
-              <Landmark className="w-4 h-4 text-campo-verde" />
-              <span>M5: Finanzas & OCR (8)</span>
-            </button>
-          )}
-
-          {isModuleEnabled('M6') && (
-            <button
-              onClick={() => setModuloActivo('M6')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap ${moduloActivo === 'M6'
-                ? 'bg-campo-bosque text-white shadow-sm ring-2 ring-campo-verde/50'
-                : 'text-campo-muted hover:text-campo-texto hover:bg-campo-blanco'
-                }`}
-            >
-              <CloudSun className="w-4 h-4 text-campo-verde" />
-              <span>M6: Clima & Maquinaria (8)</span>
-              <span className="px-1.5 py-0.2 text-[10px] bg-campo-verde text-white rounded font-bold">Nuevo</span>
-            </button>
-          )}
-
-          <button
-            onClick={() => setShowWizard(true)}
-            className="px-3 py-1.5 rounded-xl text-xs font-semibold text-campo-oliva hover:text-campo-bosque bg-campo-card border border-campo-borde hover:bg-campo-arena transition-colors ml-auto flex items-center gap-1.5 whitespace-nowrap"
-          >
-            <Sparkles className="w-3.5 h-3.5 text-campo-verde" />
-            <span>"Armá tu campo" (FN-1.6)</span>
-          </button>
-        </div>
+      {/* Main Body (espacio inferior pb-28 para convivir sin tapar con la Isla Flotante) */}
+      <main className="flex-1 max-w-7xl w-full mx-auto p-4 lg:p-8 pb-28 space-y-6">
 
         {/* ================================================================== */}
         {/* VISTAS DEL MÓDULO 6: CLIMA, LLUVIAS & MAQUINARIA (8 FUNCIONES)     */}
@@ -404,9 +317,20 @@ function DashboardView() {
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-campo-borde p-4 text-center text-xs text-campo-muted font-mono bg-campo-blanco">
+      <footer className="border-t border-campo-borde p-4 pb-24 text-center text-xs text-campo-muted font-mono bg-campo-blanco">
         Landa360 &bull; Plataforma Integral de Gestión Agropecuaria &bull; Sistema Oficial
       </footer>
+
+      {/* Isla Flotante Glassmorphic + Bento Launcher 360° */}
+      <FloatingDockNav
+        enabledModules={ENABLED_MODULES}
+        moduloActivo={moduloActivo}
+        onSelectModulo={setModuloActivo}
+        onOpenWizard={() => setShowWizard(true)}
+        tenantName={tenant.nombreFantasia}
+        bentoOpen={bentoOpen}
+        onToggleBento={setBentoOpen}
+      />
     </div>
   );
 }
