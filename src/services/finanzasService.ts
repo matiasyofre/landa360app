@@ -893,6 +893,123 @@ export const finanzasService = {
   },
 
   /**
+   * Actualiza un comprobante existente (manual, OCR o importado AFIP) y recalcula montos bimonetarios
+   */
+  async actualizarComprobante(
+    tenantId: string,
+    comprobanteId: string,
+    updates: Partial<
+      Pick<
+        ComprobanteFinanciero,
+        | 'tipoComprobante'
+        | 'puntoVenta'
+        | 'numeroComprobante'
+        | 'fechaEmision'
+        | 'fechaVencimiento'
+        | 'proveedorRazonSocial'
+        | 'proveedorCuit'
+        | 'caeNumero'
+        | 'moneda'
+        | 'tcOperacionInmutable'
+        | 'netoGravado'
+        | 'iva21'
+        | 'iva105'
+        | 'iva27'
+        | 'percepcionesOtros'
+        | 'totalOriginal'
+        | 'centroCostoTipo'
+        | 'centroCostoId'
+        | 'centroCostoNombre'
+        | 'rubro'
+        | 'estadoPago'
+        | 'observaciones'
+      >
+    >
+  ): Promise<ComprobanteFinanciero | null> {
+    const lista = await this.obtenerComprobantes(tenantId);
+    const actual = lista.find((c) => c.id === comprobanteId);
+    if (!actual) return null;
+
+    const merged: ComprobanteFinanciero = {
+      ...actual,
+      ...updates,
+      proveedorCuit: updates.proveedorCuit !== undefined ? formatearCuit(updates.proveedorCuit) : actual.proveedorCuit,
+      caeValido: updates.caeNumero !== undefined ? validarCaeArca(updates.caeNumero) : actual.caeValido,
+    };
+
+    const bim = calcularBimonetarioInmutable(
+      merged.moneda,
+      merged.totalOriginal,
+      merged.tcOperacionInmutable
+    );
+    merged.montoUsdInmutable = bim.montoUsdInmutable;
+    merged.montoArsInmutable = bim.montoArsInmutable;
+
+    if (isValidUUID(tenantId) && isValidUUID(comprobanteId)) {
+      try {
+        await supabase
+          .from('finanzas_comprobantes')
+          .update({
+            tipo_comprobante: merged.tipoComprobante,
+            punto_venta: merged.puntoVenta,
+            numero_comprobante: merged.numeroComprobante,
+            fecha_emision: merged.fechaEmision,
+            fecha_vencimiento: merged.fechaVencimiento,
+            proveedor_razon_social: merged.proveedorRazonSocial,
+            proveedor_cuit: merged.proveedorCuit,
+            cae_numero: merged.caeNumero || null,
+            cae_valido: Boolean(merged.caeValido),
+            moneda: merged.moneda,
+            tc_operacion_inmutable: merged.tcOperacionInmutable,
+            neto_gravado: merged.netoGravado,
+            iva_21: merged.iva21,
+            iva_105: merged.iva105,
+            percepciones_otros: merged.percepcionesOtros,
+            total_original: merged.totalOriginal,
+            monto_usd_inmutable: merged.montoUsdInmutable,
+            monto_ars_inmutable: merged.montoArsInmutable,
+            centro_costo_tipo: merged.centroCostoTipo,
+            centro_costo_id: merged.centroCostoId || null,
+            centro_costo_nombre: merged.centroCostoNombre || null,
+            rubro: merged.rubro,
+            estado_pago: merged.estadoPago,
+            observaciones: merged.observaciones || null,
+          })
+          .eq('id', comprobanteId)
+          .eq('tenant_id', tenantId);
+      } catch (err) {
+        console.warn('Offline update finanzas_comprobantes:', err);
+      }
+    }
+
+    const nuevaLista = lista.map((c) => (c.id === comprobanteId ? merged : c));
+    localStorage.setItem(keyFor('comprobantes', tenantId), JSON.stringify(nuevaLista));
+    return merged;
+  },
+
+  /**
+   * Elimina un comprobante de la tabla de gastos / compromisos
+   */
+  async eliminarComprobante(tenantId: string, comprobanteId: string): Promise<boolean> {
+    if (isValidUUID(tenantId) && isValidUUID(comprobanteId)) {
+      try {
+        await supabase
+          .from('finanzas_comprobantes')
+          .delete()
+          .eq('id', comprobanteId)
+          .eq('tenant_id', tenantId);
+      } catch (err) {
+        console.warn('Offline delete finanzas_comprobantes:', err);
+      }
+    }
+
+    const lista = await this.obtenerComprobantes(tenantId);
+    const filtrados = lista.filter((c) => c.id !== comprobanteId);
+    localStorage.setItem(keyFor('comprobantes', tenantId), JSON.stringify(filtrados));
+    return true;
+  },
+
+  /**
    * FN-5.5: Emisión de Orden de Pago sobre una factura pendiente
    */
   async emitirOrdenPago(

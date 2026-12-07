@@ -33,6 +33,8 @@ import {
   Lock,
   Sparkles,
   X,
+  Edit3,
+  Trash2,
 } from 'lucide-react';
 
 interface Props {
@@ -51,6 +53,8 @@ export const ComprobantesGastosView: React.FC<Props> = ({ onGoToOcr, onDataChang
   const [lotes, setLotes] = useState<Lote[]>([]);
   const [rodeos, setRodeos] = useState<Rodeo[]>([]);
   const [showModal, setShowModal] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [tcDefault, setTcDefault] = useState<number>(1596);
   const [filtroCentro, setFiltroCentro] = useState<string>('TODOS');
   const [msgOk, setMsgOk] = useState<string | null>(null);
   const [errorForm, setErrorForm] = useState<string | null>(null);
@@ -69,6 +73,7 @@ export const ComprobantesGastosView: React.FC<Props> = ({ onGoToOcr, onDataChang
     netoGravado: 0,
     iva21: 0,
     iva105: 0,
+    iva27: 0,
     percepcionesOtros: 0,
     centroCostoTipo: 'lote_agricola' as CentroCostoTipo,
     centroCostoId: '',
@@ -87,9 +92,11 @@ export const ComprobantesGastosView: React.FC<Props> = ({ onGoToOcr, onDataChang
     setAfipVentas(ivaConciliacionService.obtenerImportados(tenantId, 'ventas'));
     setLotes(lts);
     setRodeos(ganaderiaService.getRodeos());
+    const tcVal = tc.bnaDivisaComprador || tc.oficialBna || 1596;
+    setTcDefault(tcVal);
     setForm((prev) => ({
       ...prev,
-      tcOperacionInmutable: tc.bnaDivisaComprador || tc.oficialBna || 1596,
+      tcOperacionInmutable: tcVal,
     }));
   };
 
@@ -98,7 +105,7 @@ export const ComprobantesGastosView: React.FC<Props> = ({ onGoToOcr, onDataChang
   }, [tenantId]);
 
   const totalCalculado = Number(
-    (form.netoGravado + form.iva21 + form.iva105 + form.percepcionesOtros).toFixed(2)
+    (form.netoGravado + form.iva21 + form.iva105 + (form.iva27 || 0) + form.percepcionesOtros).toFixed(2)
   );
   const bimonetarioPreview = calcularBimonetarioInmutable(
     form.moneda,
@@ -136,22 +143,102 @@ export const ComprobantesGastosView: React.FC<Props> = ({ onGoToOcr, onDataChang
       centroCostoNombre = 'Parque de Maquinaria';
     }
 
-    await finanzasService.registrarComprobante(tenantId, {
-      ...form,
-      totalOriginal: totalCalculado,
-      centroCostoNombre,
-      estadoPago: 'pendiente',
-      montoPagado: 0,
-      origenCarga: 'manual',
-      renglones: [],
-      ingresadoGalponM4: false,
-      usuarioRegistro: user?.nombreCompleto || 'Administración',
-    });
+    if (editingId) {
+      await finanzasService.actualizarComprobante(tenantId, editingId, {
+        ...form,
+        totalOriginal: totalCalculado,
+        centroCostoNombre,
+      });
+      setShowModal(false);
+      setEditingId(null);
+      setMsgOk(
+        `Comprobante ${form.puntoVenta}-${form.numeroComprobante} actualizado (Imputación: ${centroCostoNombre} • Equiv. USD ${bimonetarioPreview.montoUsdInmutable.toLocaleString('es-AR')}).`
+      );
+    } else {
+      await finanzasService.registrarComprobante(tenantId, {
+        ...form,
+        totalOriginal: totalCalculado,
+        centroCostoNombre,
+        estadoPago: 'pendiente',
+        montoPagado: 0,
+        origenCarga: 'manual',
+        renglones: [],
+        ingresadoGalponM4: false,
+        usuarioRegistro: user?.nombreCompleto || 'Administración',
+      });
+      setShowModal(false);
+      setMsgOk(
+        `Comprobante ${form.puntoVenta}-${form.numeroComprobante} registrado con TC inmutable $${form.tcOperacionInmutable} (Equiv. USD ${bimonetarioPreview.montoUsdInmutable.toLocaleString('es-AR')}) e imputado a ${centroCostoNombre}.`
+      );
+    }
+    await cargar();
+    onDataChange?.();
+  };
 
-    setShowModal(false);
-    setMsgOk(
-      `Comprobante ${form.puntoVenta}-${form.numeroComprobante} registrado con TC inmutable $${form.tcOperacionInmutable} (Equiv. USD ${bimonetarioPreview.montoUsdInmutable.toLocaleString('es-AR')}) e imputado a ${centroCostoNombre}.`
-    );
+  const abrirNuevo = () => {
+    setEditingId(null);
+    setErrorForm(null);
+    setForm({
+      tipoComprobante: 'Factura A',
+      puntoVenta: '0001',
+      numeroComprobante: '',
+      fechaEmision: new Date().toISOString().split('T')[0],
+      fechaVencimiento: new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0],
+      proveedorRazonSocial: '',
+      proveedorCuit: '',
+      caeNumero: '',
+      moneda: 'ARS',
+      tcOperacionInmutable: tcDefault,
+      netoGravado: 0,
+      iva21: 0,
+      iva105: 0,
+      iva27: 0,
+      percepcionesOtros: 0,
+      centroCostoTipo: 'lote_agricola',
+      centroCostoId: '',
+      rubro: RUBROS_GASTO_RURAL[0] as string,
+      observaciones: '',
+    });
+    setShowModal(true);
+  };
+
+  const abrirEditar = (c: ComprobanteFinanciero) => {
+    setEditingId(c.id);
+    setErrorForm(null);
+    setForm({
+      tipoComprobante: c.tipoComprobante,
+      puntoVenta: c.puntoVenta,
+      numeroComprobante: c.numeroComprobante,
+      fechaEmision: c.fechaEmision,
+      fechaVencimiento: c.fechaVencimiento,
+      proveedorRazonSocial: c.proveedorRazonSocial,
+      proveedorCuit: c.proveedorCuit,
+      caeNumero: c.caeNumero || '',
+      moneda: c.moneda,
+      tcOperacionInmutable: c.tcOperacionInmutable,
+      netoGravado: c.netoGravado,
+      iva21: c.iva21,
+      iva105: c.iva105,
+      iva27: c.iva27 || 0,
+      percepcionesOtros: c.percepcionesOtros,
+      centroCostoTipo: c.centroCostoTipo,
+      centroCostoId: c.centroCostoId || '',
+      rubro: c.rubro,
+      observaciones: c.observaciones || '',
+    });
+    setShowModal(true);
+  };
+
+  const handleEliminar = async (c: ComprobanteFinanciero) => {
+    if (
+      !window.confirm(
+        `¿Eliminar el comprobante ${c.tipoComprobante} ${c.puntoVenta}-${c.numeroComprobante} (${c.proveedorRazonSocial})? También dejará de figurar en Vencimientos y Cash Flow.`
+      )
+    ) {
+      return;
+    }
+    await finanzasService.eliminarComprobante(tenantId, c.id);
+    setMsgOk(`Comprobante ${c.puntoVenta}-${c.numeroComprobante} eliminado.`);
     await cargar();
     onDataChange?.();
   };
@@ -300,7 +387,7 @@ export const ComprobantesGastosView: React.FC<Props> = ({ onGoToOcr, onDataChang
             </button>
           )}
           <button
-            onClick={() => setShowModal(true)}
+            onClick={abrirNuevo}
             className="px-4 py-2 rounded-xl bg-[#24382C] hover:bg-[#38845A] text-white text-xs font-bold flex items-center gap-1.5"
           >
             <Plus className="w-4 h-4" />
@@ -331,6 +418,7 @@ export const ComprobantesGastosView: React.FC<Props> = ({ onGoToOcr, onDataChang
                   <th className="px-4 py-3 text-center">TC Fijado</th>
                   <th className="px-4 py-3 text-right">USD Inmutable</th>
                   <th className="px-4 py-3 text-center">Estado</th>
+                  <th className="px-4 py-3 text-center">Acciones</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E9E5D9]">
@@ -381,6 +469,26 @@ export const ComprobantesGastosView: React.FC<Props> = ({ onGoToOcr, onDataChang
                         {c.estadoPago === 'pagado' ? `Pagado (${c.ordenPagoNro || 'OK'})` : 'Pendiente'}
                       </span>
                     </td>
+                    <td className="px-4 py-3 text-center whitespace-nowrap">
+                      <div className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => abrirEditar(c)}
+                          title="Editar comprobante / imputación"
+                          className="p-1.5 rounded-lg text-[#52849A] hover:bg-[#52849A]/15 transition-colors"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleEliminar(c)}
+                          title="Eliminar comprobante"
+                          className="p-1.5 rounded-lg text-[#C65B50] hover:bg-red-50 transition-colors"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -394,8 +502,18 @@ export const ComprobantesGastosView: React.FC<Props> = ({ onGoToOcr, onDataChang
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl border border-[#DDDCD1] shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-4">
             <div className="flex items-center justify-between border-b border-[#E9E5D9] pb-3">
-              <h3 className="text-base font-black text-[#24382C]">Registrar Comprobante de Compra / Gasto (FN-5.2)</h3>
-              <button onClick={() => setShowModal(false)} className="p-1 rounded-lg hover:bg-[#F7F7F2]">
+              <h3 className="text-base font-black text-[#24382C]">
+                {editingId
+                  ? 'Editar Comprobante / Imputación (FN-5.2)'
+                  : 'Registrar Comprobante de Compra / Gasto (FN-5.2)'}
+              </h3>
+              <button
+                onClick={() => {
+                  setShowModal(false);
+                  setEditingId(null);
+                }}
+                className="p-1 rounded-lg hover:bg-[#F7F7F2]"
+              >
                 <X className="w-4 h-4 text-[#74796D]" />
               </button>
             </div>
@@ -650,7 +768,10 @@ export const ComprobantesGastosView: React.FC<Props> = ({ onGoToOcr, onDataChang
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
-                  onClick={() => setShowModal(false)}
+                  onClick={() => {
+                    setShowModal(false);
+                    setEditingId(null);
+                  }}
                   className="px-4 py-2 rounded-xl border border-[#DDDCD1] text-[#74796D] font-bold"
                 >
                   Cancelar
@@ -659,7 +780,7 @@ export const ComprobantesGastosView: React.FC<Props> = ({ onGoToOcr, onDataChang
                   type="submit"
                   className="px-5 py-2 rounded-xl bg-[#24382C] hover:bg-[#38845A] text-white font-bold"
                 >
-                  Registrar Comprobante
+                  {editingId ? 'Guardar Cambios' : 'Registrar Comprobante'}
                 </button>
               </div>
             </form>
