@@ -5,8 +5,9 @@
 
 import React, { useState, useEffect } from 'react';
 import { ganaderiaService } from '../../services/ganaderiaService';
+import { exportarRodeoParaBastonCsv } from '../../services/ganaderiaXlsxService';
 import { Animal, CategoriaGanadera, Rodeo } from '../../types/ganaderia';
-import { Users, Filter, Plus, ShieldAlert, Award, Trash2 } from 'lucide-react';
+import { Users, Filter, Plus, ShieldAlert, Award, Trash2, Download, Heart } from 'lucide-react';
 
 interface Props {
   onSelectAnimal?: (animal: Animal) => void;
@@ -26,6 +27,8 @@ export const InventarioRodeosView: React.FC<Props> = ({ onSelectAnimal, onRefres
 
   const [filtroRodeo, setFiltroRodeo] = useState<string>('todos');
   const [filtroCategoria, setFiltroCategoria] = useState<string>('todos');
+  const [filtroToro, setFiltroToro] = useState<string>('todos');
+  const [filtroEco, setFiltroEco] = useState<string>('todos');
   const [filtroBusqueda, setFiltroBusqueda] = useState<string>('');
 
   const handleLimpiarBase = () => {
@@ -101,19 +104,47 @@ export const InventarioRodeosView: React.FC<Props> = ({ onSelectAnimal, onRefres
     onRefresh?.();
   };
 
+  const torosDisponibles = Array.from(
+    new Set(
+      animales
+        .flatMap((a) => [a.toro_iatf, a.iatf_campana_actual])
+        .filter((t): t is string => Boolean(t && t.trim()))
+    )
+  ).sort();
+
   // Filtrado
   const animalesFiltrados = animales.filter(a => {
     if (filtroRodeo !== 'todos' && a.rodeo_id !== filtroRodeo) return false;
     if (filtroCategoria !== 'todos' && a.categoria_id !== filtroCategoria) return false;
+    if (filtroToro !== 'todos' && a.toro_iatf !== filtroToro && a.iatf_campana_actual !== filtroToro) return false;
+    if (filtroEco !== 'todos') {
+      const eco = (a.eco_diagnostico || '').toUpperCase();
+      if (filtroEco === 'P' && eco !== 'P' && !(a.tacto || '').toUpperCase().includes('PREÑ') && !(a.tacto || '').toUpperCase().includes('PREN')) return false;
+      if (filtroEco === 'V' && eco !== 'V' && !(a.tacto || '').toUpperCase().includes('VAC')) return false;
+      if (filtroEco === 'CRIA' && !a.madre_caravana) return false;
+    }
     if (filtroBusqueda) {
       const q = filtroBusqueda.toLowerCase();
       const matchVis = a.caravana_visual.toLowerCase().includes(q);
       const matchRfid = a.caravana_rfid?.toLowerCase().includes(q) || false;
+      const matchRp = a.rp?.toLowerCase().includes(q) || false;
       const matchRaza = a.raza.toLowerCase().includes(q);
-      if (!matchVis && !matchRfid && !matchRaza) return false;
+      const matchToro = a.toro_iatf?.toLowerCase().includes(q) || a.iatf_campana_actual?.toLowerCase().includes(q) || false;
+      if (!matchVis && !matchRfid && !matchRp && !matchRaza && !matchToro) return false;
     }
     return true;
   });
+
+  // Métricas reproductivas de Cría / IATF
+  const activos = animales.filter((a) => a.estado === 'Activo');
+  const conEco = activos.filter((a) => a.eco_diagnostico === 'P' || a.eco_diagnostico === 'V');
+  const prenadas = activos.filter(
+    (a) => a.eco_diagnostico === 'P' || (a.tacto || '').toUpperCase().includes('PREÑ') || (a.tacto || '').toUpperCase().includes('PREN')
+  ).length;
+  const vacasIatf = activos.filter((a) => Boolean(a.iatf_estado || a.toro_iatf || a.iatf_campana_actual)).length;
+  const ternerosVinculados = activos.filter((a) => Boolean(a.madre_caravana)).length;
+  const pctPrenez = conEco.length > 0 ? Math.round((prenadas / conEco.length) * 100) : null;
+  const hayDatosReproductivos = vacasIatf > 0 || conEco.length > 0 || ternerosVinculados > 0;
 
   // Métricas de stock
   const totalCabezas = animales.filter(a => a.estado === 'Activo').length;
@@ -176,13 +207,42 @@ export const InventarioRodeosView: React.FC<Props> = ({ onSelectAnimal, onRefres
         </div>
       </div>
 
+      {/* KPIs REPRODUCTIVOS DE CRÍA & IATF (cuando hay datos importados) */}
+      {hayDatosReproductivos && (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="bg-[#38845A]/10 border border-[#38845A]/30 rounded-2xl p-4 flex items-center justify-between">
+            <div>
+              <span className="text-[10px] font-bold uppercase text-[#38845A] block">Preñez Ecografía / Tacto</span>
+              <span className="text-xl font-black font-mono text-[#24382C]">
+                {prenadas} preñadas {pctPrenez !== null ? `(${pctPrenez}%)` : ''}
+              </span>
+            </div>
+            <Heart className="w-6 h-6 text-[#38845A]" />
+          </div>
+          <div className="bg-[#52849A]/10 border border-[#52849A]/30 rounded-2xl p-4 flex items-center justify-between">
+            <div>
+              <span className="text-[10px] font-bold uppercase text-[#52849A] block">Vacas en Protocolo IATF</span>
+              <span className="text-xl font-black font-mono text-[#24382C]">{vacasIatf} madres</span>
+            </div>
+            <span className="text-[10px] font-mono font-bold text-[#52849A]">{torosDisponibles.length} toro(s)</span>
+          </div>
+          <div className="bg-[#83A653]/10 border border-[#83A653]/30 rounded-2xl p-4 flex items-center justify-between">
+            <div>
+              <span className="text-[10px] font-bold uppercase text-[#536747] block">Terneros Vinculados (Madre)</span>
+              <span className="text-xl font-black font-mono text-[#24382C]">{ternerosVinculados} crías</span>
+            </div>
+            <Users className="w-6 h-6 text-[#83A653]" />
+          </div>
+        </div>
+      )}
+
       {/* CONTROLES DE FILTRO Y ACCIONES */}
       <div className="bg-[#FFFFFF] p-4 rounded-2xl border border-[#DDDCD1] shadow-sm flex flex-col md:flex-row items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
           <div className="relative flex-1 md:w-64">
             <input
               type="text"
-              placeholder="Buscar caravana visual, RFID, raza..."
+              placeholder="Buscar caravana, RP, RFID, toro, raza..."
               value={filtroBusqueda}
               onChange={e => setFiltroBusqueda(e.target.value)}
               className="w-full text-xs px-3 py-2 pl-8 border border-[#DDDCD1] rounded-xl focus:outline-none focus:border-[#83A653]"
@@ -211,9 +271,48 @@ export const InventarioRodeosView: React.FC<Props> = ({ onSelectAnimal, onRefres
               <option key={c.id} value={c.id}>{c.nombre}</option>
             ))}
           </select>
+
+          {torosDisponibles.length > 0 && (
+            <select
+              value={filtroToro}
+              onChange={e => setFiltroToro(e.target.value)}
+              className="text-xs px-3 py-2 border border-[#DDDCD1] rounded-xl focus:outline-none focus:border-[#83A653] text-[#343B2D]"
+            >
+              <option value="todos">Todos los Toros</option>
+              {torosDisponibles.map(t => (
+                <option key={t} value={t}>Toro: {t}</option>
+              ))}
+            </select>
+          )}
+
+          {hayDatosReproductivos && (
+            <select
+              value={filtroEco}
+              onChange={e => setFiltroEco(e.target.value)}
+              className="text-xs px-3 py-2 border border-[#DDDCD1] rounded-xl focus:outline-none focus:border-[#83A653] text-[#343B2D]"
+            >
+              <option value="todos">Todo Diagnóstico</option>
+              <option value="P">Preñadas (Eco P / Tacto)</option>
+              <option value="V">Vacías (Eco V)</option>
+              <option value="CRIA">Solo Terneros al Pie</option>
+            </select>
+          )}
         </div>
 
-        <div className="flex items-center gap-2 w-full md:w-auto">
+        <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
+          {animalesFiltrados.length > 0 && (
+            <button
+              onClick={() => {
+                const rodNombre = rodeos.find((r) => r.id === filtroRodeo)?.nombre || 'rodeo_landa360';
+                exportarRodeoParaBastonCsv(animalesFiltrados, rodNombre);
+              }}
+              className="flex items-center justify-center gap-1.5 px-3 py-2 bg-[#24382C] hover:bg-[#536747] text-white text-xs font-bold rounded-xl transition-all shadow-sm"
+              title="Exportar listado filtrado listo para cargar en bastón RFID Tru-Test"
+            >
+              <Download className="w-3.5 h-3.5 text-[#83A653]" />
+              Exportar para Bastón RFID
+            </button>
+          )}
           {animales.length > 0 && (
             <button
               onClick={handleLimpiarBase}
@@ -278,6 +377,16 @@ export const InventarioRodeosView: React.FC<Props> = ({ onSelectAnimal, onRefres
                       <span className="px-2 py-0.5 bg-[#E9E5D9] rounded-md text-xs font-mono">
                         {a.caravana_visual}
                       </span>
+                      {a.rp && (
+                        <span className="block text-[10px] font-mono text-[#536747] mt-0.5">
+                          RP: {a.rp}
+                        </span>
+                      )}
+                      {a.madre_caravana && (
+                        <span className="block text-[10px] font-mono text-[#74796D] mt-0.5">
+                          Madre: #{a.madre_caravana}
+                        </span>
+                      )}
                     </td>
                     <td className="py-3 px-4 font-mono text-[11px] text-[#74796D]">
                       {a.caravana_rfid ? (
@@ -301,14 +410,19 @@ export const InventarioRodeosView: React.FC<Props> = ({ onSelectAnimal, onRefres
                       ) : '-'}
                     </td>
                     <td className="py-3 px-4">
-                      {a.tacto ? (
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${a.tacto === 'PRENADA' ? 'bg-[#38845A]/15 text-[#38845A]' :
+                      {a.tacto || a.eco_diagnostico ? (
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${(a.tacto || '').toUpperCase().includes('PREN') || (a.tacto || '').toUpperCase().includes('PREÑ') || a.eco_diagnostico === 'P' ? 'bg-[#38845A]/15 text-[#38845A]' :
                             a.tacto === 'CICLICA' ? 'bg-[#52849A]/15 text-[#52849A]' :
                               'bg-[#C65B50]/15 text-[#C65B50]'
                           }`}>
-                          {a.tacto}
+                          {a.tacto || (a.eco_diagnostico === 'P' ? 'PREÑADA (Eco)' : a.eco_diagnostico === 'V' ? 'VACÍA (Eco)' : a.eco_diagnostico)}
                         </span>
                       ) : '-'}
+                      {(a.toro_iatf || a.iatf_campana_actual) && (
+                        <span className="block text-[10px] font-mono text-[#52849A] mt-0.5 font-semibold">
+                          IATF: {a.iatf_campana_actual || a.toro_iatf}
+                        </span>
+                      )}
                     </td>
                     <td className="py-3 px-4 text-right font-mono font-bold text-[#24382C]">
                       {a.peso_actual_kg > 0 ? `${a.peso_actual_kg} kg` : '-'}
