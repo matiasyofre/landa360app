@@ -8,7 +8,6 @@ import {
   AlertCircle, 
   CheckCircle2, 
   Loader2, 
-  Layers,
   KeyRound,
   Eye,
   EyeOff
@@ -141,16 +140,15 @@ export function AuthScreen({ onAuthSuccess }: AuthScreenProps) {
     <div className="min-h-screen bg-campo-blanco flex flex-col justify-center items-center p-4">
       <div className="w-full max-w-md space-y-6">
         
-        {/* Logo y Encabezado */}
+        {/* Logo Oficial Landa360 y Encabezado */}
         <div className="text-center space-y-2">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-campo-bosque text-white mb-2 shadow-md">
-            <Layers className="w-8 h-8" />
-          </div>
-          <h1 className="text-3xl font-extrabold text-campo-texto tracking-tight">
-            Landa360
-          </h1>
+          <img
+            src="/logo_landa360_full.png"
+            alt="Landa360 — Gestión Agropecuaria Integral"
+            className="w-56 sm:w-64 md:w-72 max-w-[85%] h-auto mx-auto object-contain select-none"
+          />
           <p className="text-xs sm:text-sm text-campo-muted max-w-sm mx-auto">
-            Plataforma Integral de Gestión Agropecuaria &bull; Acceso Seguro con Aislamiento RLS
+            Acceso Seguro con Aislamiento RLS
           </p>
         </div>
 

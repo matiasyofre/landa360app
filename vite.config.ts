@@ -7,20 +7,20 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'isotype_landa360.svg'],
+      includeAssets: ['favicon.ico', 'isotipo_landa360.png', 'logo_landa360_full.png'],
       manifest: {
-        name: 'Landa360 / Landa360',
+        name: 'Landa360 — Gestión Agropecuaria Integral',
         short_name: 'Landa360',
         description: 'Plataforma Integral de Gestión Agropecuaria',
-        theme_color: '#022c22',
-        background_color: '#020617',
+        theme_color: '#24382C',
+        background_color: '#F7F7F2',
         display: 'standalone',
         orientation: 'portrait',
         icons: [
           {
-            src: '/isotype_landa360.svg',
-            sizes: '192x192 512x512',
-            type: 'image/svg+xml',
+            src: '/isotipo_landa360.png',
+            sizes: '512x512',
+            type: 'image/png',
             purpose: 'any maskable'
           }
         ]
