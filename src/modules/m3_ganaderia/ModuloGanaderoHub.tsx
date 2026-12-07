@@ -3,7 +3,7 @@
 // Navegación centralizada por bloques operativos y configuración paramétrica
 // ==============================================================================
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { ModuleHeaderNav } from '../../components/ModuleHeaderNav';
 import { GanaderiaParamManager } from './GanaderiaParamManager';
 import { InventarioRodeosView } from './InventarioRodeosView';
@@ -28,12 +28,27 @@ import {
 
 interface Props {
   canViewFinancials?: boolean;
+  requestedTab?: string;
+  requestedTabSeq?: number;
 }
 
-export const ModuloGanaderoHub: React.FC<Props> = ({ canViewFinancials = true }) => {
+export const ModuloGanaderoHub: React.FC<Props> = ({
+  canViewFinancials = true,
+  requestedTab,
+  requestedTabSeq,
+}) => {
   const [activeTab, setActiveTab] = useState<
     'inventario' | 'potreros' | 'rfid' | 'ficha' | 'pesadas' | 'sanidad' | 'costos' | 'parametros'
   >('inventario');
+
+  useEffect(() => {
+    if (
+      requestedTab &&
+      ['inventario', 'potreros', 'rfid', 'ficha', 'pesadas', 'sanidad', 'costos', 'parametros'].includes(requestedTab)
+    ) {
+      setActiveTab(requestedTab as typeof activeTab);
+    }
+  }, [requestedTab, requestedTabSeq]);
 
   const [animalSeleccionadoFicha, setAnimalSeleccionadoFicha] = useState<Animal | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);

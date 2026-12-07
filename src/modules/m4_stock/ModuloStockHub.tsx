@@ -25,15 +25,30 @@ import {
 
 interface Props {
   canViewFinancials?: boolean;
+  requestedTab?: string;
+  requestedTabSeq?: number;
 }
 
 type TabM4 = 'silos' | 'pizarra' | 'movimientos' | 'galpon' | 'alertas' | 'auditoria';
 
-export const ModuloStockHub: React.FC<Props> = ({ canViewFinancials = true }) => {
+export const ModuloStockHub: React.FC<Props> = ({
+  canViewFinancials = true,
+  requestedTab,
+  requestedTabSeq,
+}) => {
   const { tenant } = useAuth();
   const tenantId = tenant?.id || 'default';
 
   const [activeTab, setActiveTab] = useState<TabM4>('silos');
+
+  useEffect(() => {
+    if (
+      requestedTab &&
+      ['silos', 'pizarra', 'movimientos', 'galpon', 'alertas', 'auditoria'].includes(requestedTab)
+    ) {
+      setActiveTab(requestedTab as TabM4);
+    }
+  }, [requestedTab, requestedTabSeq]);
   const [selectedSiloForMov, setSelectedSiloForMov] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const [badgeAlertas, setBadgeAlertas] = useState(0);

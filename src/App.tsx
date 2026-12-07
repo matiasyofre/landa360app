@@ -60,7 +60,21 @@ function DashboardView() {
     ENABLED_MODULES[ENABLED_MODULES.length - 1] ?? 'M1'
   );
   const [activeTab, setActiveTab] = useState<'colaboradores' | 'roles' | 'auditoria' | 'respaldo' | 'parametros_agricolas'>('colaboradores');
+  const [navRequest, setNavRequest] = useState<{ mod: ModuleKey; tab?: string; seq: number }>({
+    mod: ENABLED_MODULES[ENABLED_MODULES.length - 1] ?? 'M1',
+    seq: 0,
+  });
   const activeMeta = LANDA_MODULES_META.find((m) => m.key === moduloActivo) || LANDA_MODULES_META[0];
+
+  const handleSelectModulo = (mod: ModuleKey, subTabId?: string) => {
+    setModuloActivo(mod);
+    if (mod === 'M1' && subTabId) {
+      setActiveTab(subTabId as typeof activeTab);
+    }
+    if (subTabId) {
+      setNavRequest({ mod, tab: subTabId, seq: Date.now() });
+    }
+  };
 
   // Blindaje Zero-Trust: Auto-Logout por inactividad a los 15 minutos
   const { isLocked, unlock } = useInactivityLock(15, Boolean(user && tenant));
@@ -183,34 +197,55 @@ function DashboardView() {
         {/* VISTAS DEL MÓDULO 6: CLIMA, LLUVIAS & MAQUINARIA (8 FUNCIONES)     */}
         {/* ================================================================== */}
         {moduloActivo === 'M6' && isModuleEnabled('M6') && (
-          <ModuloClimaMaquinariaHub canViewFinancials={puedeVerPrecios} />
+          <ModuloClimaMaquinariaHub
+            canViewFinancials={puedeVerPrecios}
+            requestedTab={navRequest.mod === 'M6' ? navRequest.tab : undefined}
+            requestedTabSeq={navRequest.seq}
+          />
         )}
 
         {/* ================================================================== */}
         {/* VISTAS DEL MÓDULO 5: FINANZAS BIMONETARIAS & OCR (8 FUNCIONES)     */}
         {/* ================================================================== */}
         {moduloActivo === 'M5' && isModuleEnabled('M5') && (
-          <ModuloFinanzasHub canViewFinancials={puedeVerPrecios} />
+          <ModuloFinanzasHub
+            canViewFinancials={puedeVerPrecios}
+            requestedTab={navRequest.mod === 'M5' ? navRequest.tab : undefined}
+            requestedTabSeq={navRequest.seq}
+          />
         )}
 
         {/* ================================================================== */}
         {/* VISTAS DEL MÓDULO 4: STOCK DE GRANOS & GALPÓN (7 FUNCIONALIDADES)  */}
         {/* ================================================================== */}
         {moduloActivo === 'M4' && isModuleEnabled('M4') && (
-          <ModuloStockHub canViewFinancials={puedeVerPrecios} />
+          <ModuloStockHub
+            canViewFinancials={puedeVerPrecios}
+            requestedTab={navRequest.mod === 'M4' ? navRequest.tab : undefined}
+            requestedTabSeq={navRequest.seq}
+          />
         )}
 
         {/* ================================================================== */}
         {/* VISTAS DEL MÓDULO 3: GANADERÍA & RFID (9 FUNCIONALIDADES)          */}
         {/* ================================================================== */}
         {moduloActivo === 'M3' && isModuleEnabled('M3') && (
-          <ModuloGanaderoHub canViewFinancials={puedeVerPrecios} />
+          <ModuloGanaderoHub
+            canViewFinancials={puedeVerPrecios}
+            requestedTab={navRequest.mod === 'M3' ? navRequest.tab : undefined}
+            requestedTabSeq={navRequest.seq}
+          />
         )}
 
         {/* ================================================================== */}
         {/* VISTAS DEL MÓDULO 2: GESTIÓN AGRÍCOLA (8 FUNCIONES COMPLETAS)      */}
         {/* ================================================================== */}
-        {moduloActivo === 'M2' && isModuleEnabled('M2') && <ModuloAgricolaHub />}
+        {moduloActivo === 'M2' && isModuleEnabled('M2') && (
+          <ModuloAgricolaHub
+            requestedTab={navRequest.mod === 'M2' ? navRequest.tab : undefined}
+            requestedTabSeq={navRequest.seq}
+          />
+        )}
 
         {/* ================================================================== */}
         {/* VISTAS DEL MÓDULO 1: SEGURIDAD & EQUIPO                            */}
@@ -276,11 +311,12 @@ function DashboardView() {
         Landa360 &bull; Plataforma Integral de Gestión Agropecuaria &bull; Sistema Oficial
       </footer>
 
-      {/* Isla Flotante Glassmorphic + Bento Launcher 360° */}
+      {/* Isla Flotante Glassmorphic + Medialuna Radial + Bento Launcher 360° */}
       <FloatingDockNav
         enabledModules={ENABLED_MODULES}
         moduloActivo={moduloActivo}
-        onSelectModulo={setModuloActivo}
+        activeSubTab={moduloActivo === 'M1' ? activeTab : navRequest.mod === moduloActivo ? navRequest.tab : undefined}
+        onSelectModulo={handleSelectModulo}
         onOpenWizard={() => setShowWizard(true)}
         tenantName={tenant.nombreFantasia}
         bentoOpen={bentoOpen}

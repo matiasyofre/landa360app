@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { ModuleHeaderNav } from '../../components/ModuleHeaderNav';
 import { LotesCatastroView } from './LotesCatastroView';
 import { OrdenesTrabajoManager } from './OrdenesTrabajoManager';
@@ -15,8 +15,19 @@ import {
 
 type TabM2 = 'catastro' | 'ots' | 'plagas' | 'margen' | 'cultivos';
 
-export const ModuloAgricolaHub: React.FC = () => {
+interface Props {
+  requestedTab?: string;
+  requestedTabSeq?: number;
+}
+
+export const ModuloAgricolaHub: React.FC<Props> = ({ requestedTab, requestedTabSeq }) => {
   const [subTab, setSubTab] = useState<TabM2>('catastro');
+
+  useEffect(() => {
+    if (requestedTab && ['catastro', 'ots', 'plagas', 'margen', 'cultivos'].includes(requestedTab)) {
+      setSubTab(requestedTab as TabM2);
+    }
+  }, [requestedTab, requestedTabSeq]);
 
   return (
     <div className="space-y-6">

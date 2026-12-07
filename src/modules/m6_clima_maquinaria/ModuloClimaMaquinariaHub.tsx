@@ -26,15 +26,30 @@ import {
 
 interface Props {
   canViewFinancials?: boolean;
+  requestedTab?: string;
+  requestedTabSeq?: number;
 }
 
 type TabM6 = 'pluviometro' | 'eventos' | 'pronostico' | 'maquinaria' | 'nomina';
 
-export const ModuloClimaMaquinariaHub: React.FC<Props> = ({ canViewFinancials = true }) => {
+export const ModuloClimaMaquinariaHub: React.FC<Props> = ({
+  canViewFinancials = true,
+  requestedTab,
+  requestedTabSeq,
+}) => {
   const { tenant } = useAuth();
   const tenantId = tenant?.id || 'default';
 
   const [activeTab, setActiveTab] = useState<TabM6>('pluviometro');
+
+  useEffect(() => {
+    if (
+      requestedTab &&
+      ['pluviometro', 'eventos', 'pronostico', 'maquinaria', 'nomina'].includes(requestedTab)
+    ) {
+      setActiveTab(requestedTab as TabM6);
+    }
+  }, [requestedTab, requestedTabSeq]);
   const [refreshKey, setRefreshKey] = useState(0);
   const [resumen, setResumen] = useState<ResumenM6Dashboard>({
     lluviaUltimos30DiasMm: 0,

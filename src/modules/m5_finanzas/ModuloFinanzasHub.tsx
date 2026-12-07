@@ -28,6 +28,8 @@ import {
 
 interface Props {
   canViewFinancials?: boolean;
+  requestedTab?: string;
+  requestedTabSeq?: number;
 }
 
 type TabM5 =
@@ -39,11 +41,24 @@ type TabM5 =
   | 'monitor'
   | 'ocr';
 
-export const ModuloFinanzasHub: React.FC<Props> = ({ canViewFinancials = true }) => {
+export const ModuloFinanzasHub: React.FC<Props> = ({
+  canViewFinancials = true,
+  requestedTab,
+  requestedTabSeq,
+}) => {
   const { tenant } = useAuth();
   const tenantId = tenant?.id || 'default';
 
   const [activeTab, setActiveTab] = useState<TabM5>('tesoreria');
+
+  useEffect(() => {
+    if (
+      requestedTab &&
+      ['tesoreria', 'comprobantes', 'cheques', 'vencimientos', 'cashflow', 'monitor', 'ocr'].includes(requestedTab)
+    ) {
+      setActiveTab(requestedTab as TabM5);
+    }
+  }, [requestedTab, requestedTabSeq]);
   const [refreshKey, setRefreshKey] = useState(0);
   const [badgeVencUrgentes, setBadgeVencUrgentes] = useState(0);
   const [ticker, setTicker] = useState({ bna: 1596, mep: 1668, sojaUsd: 360.28 });

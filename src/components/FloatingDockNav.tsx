@@ -1,11 +1,13 @@
 // ==============================================================================
-// LANDA360: NAVEGACIÓN VANGUARDISTA — ISLA FLOTANTE GLASSMORPHIC + BENTO 360°
-// Respeta VITE_ENABLED_MODULES, soporta auto-ocultamiento en scroll y Ctrl+K
+// LANDA360: NAVEGACIÓN VANGUARDISTA — ISLA FLOTANTE + MEDIALUNA RADIAL + BENTO 360°
+// Al pasar el cursor sobre cualquier módulo del dock se despliega una medialuna
+// semicircular glassmorphic con acceso directo en 1 clic a cada función del módulo.
 // ==============================================================================
 
 import React, { useState, useEffect, useRef } from 'react';
 import {
   Shield,
+  ShieldCheck,
   Tractor,
   Beef,
   Warehouse,
@@ -17,9 +19,40 @@ import {
   X,
   ArrowUpRight,
   LayoutGrid,
+  Users,
+  FileText,
+  Download,
+  Sprout,
+  Map,
+  Bug,
+  TrendingUp,
+  Compass,
+  Cpu,
+  Scale,
+  Award,
+  HeartPulse,
+  DollarSign,
+  Truck,
+  Package,
+  AlertTriangle,
+  ClipboardCheck,
+  CreditCard,
+  CalendarClock,
+  Camera,
+  Activity,
+  CloudRain,
+  CloudLightning,
+  Sun,
+  Wrench,
 } from 'lucide-react';
 
 export type NavModuleKey = 'M1' | 'M2' | 'M3' | 'M4' | 'M5' | 'M6';
+
+export interface NavSubItem {
+  id: string;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}
 
 export interface NavModuleMeta {
   key: NavModuleKey;
@@ -28,6 +61,7 @@ export interface NavModuleMeta {
   subtitle: string;
   badge?: string;
   icon: React.ComponentType<{ className?: string }>;
+  subItems: NavSubItem[];
 }
 
 export const LANDA_MODULES_META: NavModuleMeta[] = [
@@ -37,6 +71,13 @@ export const LANDA_MODULES_META: NavModuleMeta[] = [
     title: 'Seguridad & Equipo',
     subtitle: 'Roles RBAC, colaboradores, auditoría y respaldo 1 clic',
     icon: Shield,
+    subItems: [
+      { id: 'colaboradores', label: 'Colaboradores', icon: Users },
+      { id: 'roles', label: 'Roles', icon: ShieldCheck },
+      { id: 'auditoria', label: 'Auditoría', icon: FileText },
+      { id: 'respaldo', label: 'Respaldo', icon: Download },
+      { id: 'parametros_agricolas', label: 'Cultivos', icon: Sprout },
+    ],
   },
   {
     key: 'M2',
@@ -44,6 +85,13 @@ export const LANDA_MODULES_META: NavModuleMeta[] = [
     title: 'Gestión Agrícola & Lotes',
     subtitle: 'Catastro satelital KML, órdenes de trabajo, plagas y margen',
     icon: Tractor,
+    subItems: [
+      { id: 'catastro', label: 'Catastro KML', icon: Map },
+      { id: 'ots', label: 'Labores & OT', icon: Tractor },
+      { id: 'plagas', label: 'Plagas', icon: Bug },
+      { id: 'margen', label: 'Margen', icon: TrendingUp },
+      { id: 'cultivos', label: 'Cultivos', icon: Sprout },
+    ],
   },
   {
     key: 'M3',
@@ -51,6 +99,15 @@ export const LANDA_MODULES_META: NavModuleMeta[] = [
     title: 'Ganadería & RFID',
     subtitle: 'Inventario, mapa táctico de potreros, IATF y bastón RFID',
     icon: Beef,
+    subItems: [
+      { id: 'inventario', label: 'Inventario', icon: Users },
+      { id: 'potreros', label: 'Potreros', icon: Compass },
+      { id: 'rfid', label: 'Bastón RFID', icon: Cpu },
+      { id: 'pesadas', label: 'Pesadas GDP', icon: Scale },
+      { id: 'ficha', label: 'Ficha', icon: Award },
+      { id: 'sanidad', label: 'Sanidad', icon: HeartPulse },
+      { id: 'costos', label: 'Costos $/kg', icon: DollarSign },
+    ],
   },
   {
     key: 'M4',
@@ -58,6 +115,14 @@ export const LANDA_MODULES_META: NavModuleMeta[] = [
     title: 'Stock & Galpón',
     subtitle: 'Silos, granos a pizarra, insumos PPP y alertas de reposición',
     icon: Warehouse,
+    subItems: [
+      { id: 'silos', label: 'Silos & Bolsas', icon: Warehouse },
+      { id: 'pizarra', label: 'Pizarra BCR', icon: DollarSign },
+      { id: 'movimientos', label: 'Movimientos', icon: Truck },
+      { id: 'galpon', label: 'Galpón PPP', icon: Package },
+      { id: 'alertas', label: 'Alertas', icon: AlertTriangle },
+      { id: 'auditoria', label: 'Auditoría', icon: ClipboardCheck },
+    ],
   },
   {
     key: 'M5',
@@ -65,6 +130,15 @@ export const LANDA_MODULES_META: NavModuleMeta[] = [
     title: 'Finanzas, IVA & OCR',
     subtitle: 'Tesorería bimonetaria, conciliación IVA AFIP, cheques y Cash Flow',
     icon: Landmark,
+    subItems: [
+      { id: 'tesoreria', label: 'Tesorería', icon: Landmark },
+      { id: 'comprobantes', label: 'IVA & Gastos', icon: FileText },
+      { id: 'cheques', label: 'Cheques', icon: CreditCard },
+      { id: 'vencimientos', label: 'Vencimientos', icon: CalendarClock },
+      { id: 'cashflow', label: 'Cash Flow', icon: TrendingUp },
+      { id: 'ocr', label: 'OCR IA', icon: Camera },
+      { id: 'monitor', label: 'Mercados', icon: Activity },
+    ],
   },
   {
     key: 'M6',
@@ -73,13 +147,21 @@ export const LANDA_MODULES_META: NavModuleMeta[] = [
     subtitle: 'Pluviómetro 12M, pronóstico, horómetros, service y nómina ART',
     badge: 'Nuevo',
     icon: CloudSun,
+    subItems: [
+      { id: 'pluviometro', label: 'Lluvias 12M', icon: CloudRain },
+      { id: 'eventos', label: 'Eventos', icon: CloudLightning },
+      { id: 'pronostico', label: 'Pronóstico', icon: Sun },
+      { id: 'maquinaria', label: 'Maquinaria', icon: Wrench },
+      { id: 'nomina', label: 'Nómina ART', icon: Users },
+    ],
   },
 ];
 
 interface Props {
   enabledModules: NavModuleKey[];
   moduloActivo: NavModuleKey;
-  onSelectModulo: (mod: NavModuleKey) => void;
+  activeSubTab?: string;
+  onSelectModulo: (mod: NavModuleKey, subTabId?: string) => void;
   onOpenWizard: () => void;
   tenantName: string;
   bentoOpen: boolean;
@@ -89,6 +171,7 @@ interface Props {
 export const FloatingDockNav: React.FC<Props> = ({
   enabledModules,
   moduloActivo,
+  activeSubTab,
   onSelectModulo,
   onOpenWizard,
   tenantName,
@@ -97,7 +180,8 @@ export const FloatingDockNav: React.FC<Props> = ({
 }) => {
   const [isPinned, setIsPinned] = useState<boolean>(true);
   const [hiddenByScroll, setHiddenByScroll] = useState<boolean>(false);
-  const [hoveredKey, setHoveredKey] = useState<string | null>(null);
+  const [hoveredMod, setHoveredMod] = useState<NavModuleKey | null>(null);
+  const closeTimerRef = useRef<number | null>(null);
   const lastScrollY = useRef<number>(0);
 
   const visibleModules = LANDA_MODULES_META.filter((m) => enabledModules.includes(m.key));
@@ -106,6 +190,30 @@ export const FloatingDockNav: React.FC<Props> = ({
   const splitIdx = Math.ceil(visibleModules.length / 2);
   const leftModules = visibleModules.slice(0, splitIdx);
   const rightModules = visibleModules.slice(splitIdx);
+
+  const openFan = (mod: NavModuleKey) => {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+    setHoveredMod(mod);
+  };
+
+  const scheduleCloseFan = () => {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+    }
+    closeTimerRef.current = window.setTimeout(() => {
+      setHoveredMod(null);
+      closeTimerRef.current = null;
+    }, 180);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
+    };
+  }, []);
 
   // Auto-ocultamiento suave al scrollear hacia abajo cuando no está fijado
   useEffect(() => {
@@ -118,6 +226,7 @@ export const FloatingDockNav: React.FC<Props> = ({
       const y = window.scrollY;
       if (y > 90 && y > lastScrollY.current + 12) {
         setHiddenByScroll(true);
+        setHoveredMod(null);
       } else if (y < lastScrollY.current - 8 || y < 60) {
         setHiddenByScroll(false);
       }
@@ -134,46 +243,131 @@ export const FloatingDockNav: React.FC<Props> = ({
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         onToggleBento(!bentoOpen);
-      } else if (e.key === 'Escape' && bentoOpen) {
-        onToggleBento(false);
+      } else if (e.key === 'Escape') {
+        if (bentoOpen) onToggleBento(false);
+        if (hoveredMod) setHoveredMod(null);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [bentoOpen, onToggleBento]);
+  }, [bentoOpen, hoveredMod, onToggleBento]);
 
-  const handleSelect = (mod: NavModuleKey) => {
-    onSelectModulo(mod);
+  const handleSelect = (mod: NavModuleKey, subTabId?: string) => {
+    onSelectModulo(mod, subTabId);
     onToggleBento(false);
+    setHoveredMod(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const renderDockItem = (m: NavModuleMeta) => {
     const Icon = m.icon;
     const isActive = moduloActivo === m.key;
-    const isHovered = hoveredKey === m.key;
+    const isFanOpen = hoveredMod === m.key && !bentoOpen;
+    const count = m.subItems.length;
+    // Radio dinámico para que 5 a 7 funciones formen una medialuna amplia y sin superposición
+    const radiusX = count >= 7 ? 168 : count === 6 ? 152 : 138;
+    const radiusY = count >= 7 ? 128 : count === 6 ? 118 : 108;
+    // Ángulo de arco semicircular: desde 170° (izquierda) hasta 10° (derecha)
+    const startDeg = 172;
+    const endDeg = 8;
 
     return (
-      <div key={m.key} className="relative flex flex-col items-center">
-        {/* Tooltip flotante sobre el ícono */}
-        <div
-          className={`pointer-events-none absolute -top-11 px-2.5 py-1 rounded-lg bg-[#16231B] text-white text-[11px] font-bold whitespace-nowrap shadow-lg border border-white/15 transition-all duration-150 ${
-            isHovered ? 'opacity-100 -translate-y-0.5' : 'opacity-0 translate-y-1'
-          }`}
-        >
-          {m.title}
-        </div>
+      <div
+        key={m.key}
+        className="relative flex flex-col items-center"
+        onMouseEnter={() => openFan(m.key)}
+        onMouseLeave={scheduleCloseFan}
+      >
+        {/* MEDIALUNA RADIAL CON LAS FUNCIONES DEL MÓDULO (AL HOVER) */}
+        {isFanOpen && (
+          <div
+            onMouseEnter={() => openFan(m.key)}
+            onMouseLeave={scheduleCloseFan}
+            className="hidden sm:block absolute bottom-full left-1/2 -translate-x-1/2 z-50 pointer-events-auto"
+            style={{
+              width: `${radiusX * 2 + 120}px`,
+              height: `${radiusY + 72}px`,
+              marginBottom: '-6px', // puente invisible pegado al botón para no perder el hover
+            }}
+          >
+            {/* Arco Glassmorphic SVG en forma de Medialuna */}
+            <svg
+              viewBox={`0 0 ${radiusX * 2 + 120} ${radiusY + 72}`}
+              className="absolute inset-0 w-full h-full pointer-events-none"
+            >
+              <defs>
+                <linearGradient id={`crescent-${m.key}`} x1="0%" y1="100%" x2="100%" y2="0%">
+                  <stop offset="0%" stopColor="#19281F" stopOpacity="0.82" />
+                  <stop offset="50%" stopColor="#24382C" stopOpacity="0.88" />
+                  <stop offset="100%" stopColor="#19281F" stopOpacity="0.82" />
+                </linearGradient>
+              </defs>
+              {/* Semicírculo exterior (medialuna) */}
+              <path
+                d={`M ${60 - 18} ${radiusY + 56} A ${radiusX + 18} ${radiusY + 18} 0 0 1 ${radiusX * 2 + 60 + 18} ${radiusY + 56} L ${radiusX * 2 + 60 - 36} ${radiusY + 56} A ${radiusX - 36} ${Math.max(40, radiusY - 36)} 0 0 0 ${60 + 36} ${radiusY + 56} Z`}
+                fill={`url(#crescent-${m.key})`}
+                stroke="rgba(167, 201, 117, 0.35)"
+                strokeWidth="1.2"
+              />
+            </svg>
+
+            {/* Título central sutil dentro de la concavidad de la medialuna */}
+            <div
+              className="absolute left-1/2 -translate-x-1/2 bottom-3 px-3 py-1 rounded-full bg-[#142119]/90 border border-[#83A653]/40 text-[10px] font-mono font-bold text-[#A7C975] whitespace-nowrap shadow-md pointer-events-none"
+            >
+              {m.title}
+            </div>
+
+            {/* Pétalos / Nodos radiales de cada función */}
+            {m.subItems.map((sub, idx) => {
+              const SubIcon = sub.icon;
+              const deg =
+                count === 1
+                  ? 90
+                  : startDeg - (idx * (startDeg - endDeg)) / (count - 1);
+              const rad = (deg * Math.PI) / 180;
+              const cx = radiusX + 60 + Math.cos(rad) * radiusX;
+              const cy = radiusY + 52 - Math.sin(rad) * radiusY;
+              const isSubActive = isActive && activeSubTab === sub.id;
+
+              return (
+                <button
+                  key={sub.id}
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleSelect(m.key, sub.id);
+                  }}
+                  style={{
+                    left: `${cx}px`,
+                    top: `${cy}px`,
+                    transform: 'translate(-50%, -50%)',
+                    animationDelay: `${idx * 24}ms`,
+                  }}
+                  className={`absolute flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap border shadow-lg transition-all duration-150 hover:scale-110 hover:z-20 animate-in fade-in zoom-in-75 ${
+                    isSubActive
+                      ? 'bg-[#83A653] text-white border-[#C5E09B] shadow-[0_4px_16px_rgba(131,166,83,0.65)]'
+                      : 'bg-[#1D2F24]/95 text-white border-white/20 hover:bg-[#83A653] hover:border-[#C5E09B]'
+                  }`}
+                >
+                  <SubIcon className={`w-3.5 h-3.5 shrink-0 ${isSubActive ? 'text-white' : 'text-[#A7C975]'}`} />
+                  <span>{sub.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         <button
           type="button"
           onClick={() => handleSelect(m.key)}
-          onMouseEnter={() => setHoveredKey(m.key)}
-          onMouseLeave={() => setHoveredKey(null)}
           aria-label={m.title}
           aria-current={isActive ? 'page' : undefined}
           className={`group relative flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-2 rounded-2xl transition-all duration-200 ${
             isActive
               ? 'bg-[#83A653] text-white shadow-[0_6px_20px_rgba(131,166,83,0.45)] -translate-y-1 scale-105'
+              : isFanOpen
+              ? 'bg-white/15 text-white -translate-y-1 scale-105'
               : 'text-white/75 hover:text-white hover:bg-white/12 hover:-translate-y-1 hover:scale-105'
           }`}
         >
@@ -229,7 +423,10 @@ export const FloatingDockNav: React.FC<Props> = ({
           <div className="mx-1 sm:mx-2 flex flex-col items-center">
             <button
               type="button"
-              onClick={() => onToggleBento(!bentoOpen)}
+              onClick={() => {
+                setHoveredMod(null);
+                onToggleBento(!bentoOpen);
+              }}
               title="Abrir Hub Bento 360° (Ctrl+K)"
               aria-expanded={bentoOpen}
               className={`relative w-11 h-11 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center transition-all duration-200 border ${
@@ -384,7 +581,7 @@ export const FloatingDockNav: React.FC<Props> = ({
             {/* Pie Bento: Acceso rápido al asistente Armá tu Campo */}
             <div className="pt-2 border-t border-[#DDDCD1] flex flex-col sm:flex-row items-center justify-between gap-3">
               <span className="text-[11px] text-[#74796D]">
-                Tip: podés fijar o auto-ocultar la isla inferior usando el ícono de pin en el dock.
+                Tip: pasá el cursor sobre cualquier módulo del dock inferior para abrir la medialuna de accesos rápidos.
               </span>
               <button
                 type="button"
