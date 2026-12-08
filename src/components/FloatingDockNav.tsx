@@ -264,12 +264,16 @@ export const FloatingDockNav: React.FC<Props> = ({
     const isActive = moduloActivo === m.key;
     const isFanOpen = hoveredMod === m.key && !bentoOpen;
     const count = m.subItems.length;
-    // Radio dinámico para que 5 a 7 funciones formen una medialuna amplia y sin superposición
-    const radiusX = count >= 7 ? 168 : count === 6 ? 152 : 138;
-    const radiusY = count >= 7 ? 128 : count === 6 ? 118 : 108;
-    // Ángulo de arco semicircular: desde 170° (izquierda) hasta 10° (derecha)
-    const startDeg = 172;
-    const endDeg = 8;
+    // Radio elíptico calculado para garantizar >= 24px de aire libre entre pills en la cúspide (5, 6 y 7 ítems)
+    const radiusX = count >= 7 ? 265 : count === 6 ? 235 : 190;
+    const radiusY = count >= 7 ? 152 : count === 6 ? 136 : 118;
+    const padX = 76;
+    const topPad = 42;
+    const baseY = radiusY + topPad;
+    const boxW = radiusX * 2 + padX * 2;
+    const boxH = baseY + 26;
+    const startDeg = count >= 6 ? 174 : 172;
+    const endDeg = count >= 6 ? 6 : 8;
 
     return (
       <div
@@ -285,35 +289,35 @@ export const FloatingDockNav: React.FC<Props> = ({
             onMouseLeave={scheduleCloseFan}
             className="hidden sm:block absolute bottom-full left-1/2 -translate-x-1/2 z-50 pointer-events-auto"
             style={{
-              width: `${radiusX * 2 + 120}px`,
-              height: `${radiusY + 72}px`,
+              width: `${boxW}px`,
+              height: `${boxH}px`,
               marginBottom: '-6px', // puente invisible pegado al botón para no perder el hover
             }}
           >
             {/* Arco Glassmorphic SVG en forma de Medialuna */}
             <svg
-              viewBox={`0 0 ${radiusX * 2 + 120} ${radiusY + 72}`}
+              viewBox={`0 0 ${boxW} ${boxH}`}
               className="absolute inset-0 w-full h-full pointer-events-none"
             >
               <defs>
                 <linearGradient id={`crescent-${m.key}`} x1="0%" y1="100%" x2="100%" y2="0%">
-                  <stop offset="0%" stopColor="#19281F" stopOpacity="0.82" />
+                  <stop offset="0%" stopColor="#19281F" stopOpacity="0.80" />
                   <stop offset="50%" stopColor="#24382C" stopOpacity="0.88" />
-                  <stop offset="100%" stopColor="#19281F" stopOpacity="0.82" />
+                  <stop offset="100%" stopColor="#19281F" stopOpacity="0.80" />
                 </linearGradient>
               </defs>
-              {/* Semicírculo exterior (medialuna) */}
+              {/* Banda semicircular fina y elegante (medialuna) */}
               <path
-                d={`M ${60 - 18} ${radiusY + 56} A ${radiusX + 18} ${radiusY + 18} 0 0 1 ${radiusX * 2 + 60 + 18} ${radiusY + 56} L ${radiusX * 2 + 60 - 36} ${radiusY + 56} A ${radiusX - 36} ${Math.max(40, radiusY - 36)} 0 0 0 ${60 + 36} ${radiusY + 56} Z`}
+                d={`M ${padX - 14} ${baseY} A ${radiusX + 14} ${radiusY + 14} 0 0 1 ${padX + radiusX * 2 + 14} ${baseY} L ${padX + radiusX * 2 - 22} ${baseY} A ${radiusX - 22} ${Math.max(48, radiusY - 22)} 0 0 0 ${padX + 22} ${baseY} Z`}
                 fill={`url(#crescent-${m.key})`}
-                stroke="rgba(167, 201, 117, 0.35)"
+                stroke="rgba(167, 201, 117, 0.38)"
                 strokeWidth="1.2"
               />
             </svg>
 
             {/* Título central sutil dentro de la concavidad de la medialuna */}
             <div
-              className="absolute left-1/2 -translate-x-1/2 bottom-3 px-3 py-1 rounded-full bg-[#142119]/90 border border-[#83A653]/40 text-[10px] font-mono font-bold text-[#A7C975] whitespace-nowrap shadow-md pointer-events-none"
+              className="absolute left-1/2 -translate-x-1/2 bottom-3 px-3 py-1 rounded-full bg-[#142119]/92 border border-[#83A653]/45 text-[10px] font-mono font-bold text-[#A7C975] whitespace-nowrap shadow-md pointer-events-none"
             >
               {m.title}
             </div>
@@ -326,8 +330,8 @@ export const FloatingDockNav: React.FC<Props> = ({
                   ? 90
                   : startDeg - (idx * (startDeg - endDeg)) / (count - 1);
               const rad = (deg * Math.PI) / 180;
-              const cx = radiusX + 60 + Math.cos(rad) * radiusX;
-              const cy = radiusY + 52 - Math.sin(rad) * radiusY;
+              const cx = padX + radiusX + Math.cos(rad) * radiusX;
+              const cy = baseY - Math.sin(rad) * radiusY;
               const isSubActive = isActive && activeSubTab === sub.id;
 
               return (
@@ -342,7 +346,7 @@ export const FloatingDockNav: React.FC<Props> = ({
                     left: `${cx}px`,
                     top: `${cy}px`,
                     transform: 'translate(-50%, -50%)',
-                    animationDelay: `${idx * 24}ms`,
+                    animationDelay: `${idx * 22}ms`,
                   }}
                   className={`absolute flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap border shadow-lg transition-all duration-150 hover:scale-110 hover:z-20 animate-in fade-in zoom-in-75 ${
                     isSubActive
