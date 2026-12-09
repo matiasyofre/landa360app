@@ -40,6 +40,7 @@ export const ModuloAgricolaHub: React.FC<Props> = ({ requestedTab, requestedTabS
         groups={[
           {
             id: 'catastro_labores',
+            label: 'Campo & Labores',
             tabs: [
               { id: 'catastro', label: 'Catastro & KML', icon: Map },
               { id: 'ots', label: 'Labores & OTs', icon: Tractor },
@@ -47,6 +48,7 @@ export const ModuloAgricolaHub: React.FC<Props> = ({ requestedTab, requestedTabS
           },
           {
             id: 'seguimiento',
+            label: 'Seguimiento',
             tabs: [
               { id: 'plagas', label: 'Sanidad & Plagas', icon: Bug },
               { id: 'margen', label: 'Margen Bruto', icon: TrendingUp },
@@ -54,18 +56,19 @@ export const ModuloAgricolaHub: React.FC<Props> = ({ requestedTab, requestedTabS
           },
           {
             id: 'catalogo',
+            label: 'Parámetros',
             tabs: [
               { id: 'cultivos', label: 'Cultivos & Campañas', icon: Sprout },
             ],
           },
         ]}
-      />
-
-      {subTab === 'catastro' && <LotesCatastroView />}
-      {subTab === 'ots' && <OrdenesTrabajoManager />}
-      {subTab === 'plagas' && <MonitoreoPlagasView />}
-      {subTab === 'margen' && <MargenBrutoTablero />}
-      {subTab === 'cultivos' && <CultivosParamManager />}
+      >
+        {subTab === 'catastro' && <LotesCatastroView />}
+        {subTab === 'ots' && <OrdenesTrabajoManager />}
+        {subTab === 'plagas' && <MonitoreoPlagasView />}
+        {subTab === 'margen' && <MargenBrutoTablero />}
+        {subTab === 'cultivos' && <CultivosParamManager />}
+      </ModuleHeaderNav>
     </div>
   );
 };

@@ -137,6 +137,7 @@ export const ModuloFinanzasHub: React.FC<Props> = ({
         groups={[
           {
             id: 'tesoreria',
+            label: 'Tesorería',
             tabs: [
               { id: 'tesoreria', label: 'Tesorería', icon: Landmark },
               { id: 'cheques', label: 'Cheques', icon: CreditCard },
@@ -145,6 +146,7 @@ export const ModuloFinanzasHub: React.FC<Props> = ({
           },
           {
             id: 'compras_iva',
+            label: 'Compras & IVA',
             tabs: [
               { id: 'comprobantes', label: 'Comprobantes & IVA', icon: FileText },
               {
@@ -158,27 +160,28 @@ export const ModuloFinanzasHub: React.FC<Props> = ({
           },
           {
             id: 'mercados',
+            label: 'Mercados',
             tabs: [
-              { id: 'monitor', label: 'Mercados', icon: Activity },
+              { id: 'monitor', label: 'Cotizaciones', icon: Activity },
             ],
           },
         ]}
-      />
-
-      {/* CONTENIDO DE PESTAÑA ACTIVA */}
-      {activeTab === 'tesoreria' && <TesoreriaBimonetariaView key={`tes-${refreshKey}`} onDataChange={handleDataChange} />}
-      {activeTab === 'comprobantes' && (
-        <ComprobantesGastosView
-          key={`comp-${refreshKey}`}
-          onGoToOcr={() => setActiveTab('ocr')}
-          onDataChange={handleDataChange}
-        />
-      )}
-      {activeTab === 'cheques' && <CarteraChequesView key={`ch-${refreshKey}`} onDataChange={handleDataChange} />}
-      {activeTab === 'vencimientos' && <VencimientosPagosView key={`venc-${refreshKey}`} onDataChange={handleDataChange} />}
-      {activeTab === 'cashflow' && <CashFlowProyectadoView key={`cf-${refreshKey}`} onDataChange={handleDataChange} />}
-      {activeTab === 'monitor' && <MonitorCotizacionesView key={`mon-${refreshKey}`} />}
-      {activeTab === 'ocr' && <OcrFacturasView key={`ocr-${refreshKey}`} onSaved={handleDataChange} />}
+      >
+        {/* CONTENIDO DE PESTAÑA ACTIVA */}
+        {activeTab === 'tesoreria' && <TesoreriaBimonetariaView key={`tes-${refreshKey}`} onDataChange={handleDataChange} />}
+        {activeTab === 'comprobantes' && (
+          <ComprobantesGastosView
+            key={`comp-${refreshKey}`}
+            onGoToOcr={() => setActiveTab('ocr')}
+            onDataChange={handleDataChange}
+          />
+        )}
+        {activeTab === 'cheques' && <CarteraChequesView key={`ch-${refreshKey}`} onDataChange={handleDataChange} />}
+        {activeTab === 'vencimientos' && <VencimientosPagosView key={`venc-${refreshKey}`} onDataChange={handleDataChange} />}
+        {activeTab === 'cashflow' && <CashFlowProyectadoView key={`cf-${refreshKey}`} onDataChange={handleDataChange} />}
+        {activeTab === 'monitor' && <MonitorCotizacionesView key={`mon-${refreshKey}`} />}
+        {activeTab === 'ocr' && <OcrFacturasView key={`ocr-${refreshKey}`} onSaved={handleDataChange} />}
+      </ModuleHeaderNav>
     </div>
   );
 };

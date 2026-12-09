@@ -81,6 +81,7 @@ export const ModuloStockHub: React.FC<Props> = ({
         groups={[
           {
             id: 'granos',
+            label: 'Granos',
             tabs: [
               { id: 'silos', label: 'Silos & Bolsas', icon: Warehouse },
               { id: 'pizarra', label: 'Pizarra BCR', icon: DollarSign },
@@ -89,6 +90,7 @@ export const ModuloStockHub: React.FC<Props> = ({
           },
           {
             id: 'galpon',
+            label: 'Galpón',
             tabs: [
               { id: 'galpon', label: 'Galpón & PPP', icon: Package },
               {
@@ -101,50 +103,50 @@ export const ModuloStockHub: React.FC<Props> = ({
             ],
           },
         ]}
-      />
-
-      {/* CONTENIDO DE LA PESTAÑA ACTIVA */}
-      {activeTab === 'silos' && (
-        <SilosAcopioView
-          key={`silos-${refreshKey}`}
-          onNavigateMovimientos={irAMovimientosDeSilo}
-          onDataChange={handleDataChange}
-        />
-      )}
-      {activeTab === 'pizarra' && (
-        <ValuacionPizarraView
-          key={`pizarra-${refreshKey}`}
-          canViewFinancials={canViewFinancials}
-        />
-      )}
-      {activeTab === 'movimientos' && (
-        <MovimientosCerealView
-          key={`mov-${refreshKey}`}
-          preselectedSiloId={selectedSiloForMov}
-          onDataChange={handleDataChange}
-        />
-      )}
-      {activeTab === 'galpon' && (
-        <GalponInsumosView
-          key={`galpon-${refreshKey}`}
-          canViewFinancials={canViewFinancials}
-          onDataChange={handleDataChange}
-        />
-      )}
-      {activeTab === 'alertas' && (
-        <AlertasReposicionView
-          key={`alertas-${refreshKey}`}
-          canViewFinancials={canViewFinancials}
-          onDataChange={handleDataChange}
-        />
-      )}
-      {activeTab === 'auditoria' && (
-        <AuditoriaGalponView
-          key={`auditoria-${refreshKey}`}
-          canViewFinancials={canViewFinancials}
-          onDataChange={handleDataChange}
-        />
-      )}
+      >
+        {/* CONTENIDO DE LA PESTAÑA ACTIVA */}
+        {activeTab === 'silos' && (
+          <SilosAcopioView
+            key={`silos-${refreshKey}`}
+            onNavigateMovimientos={irAMovimientosDeSilo}
+            onDataChange={handleDataChange}
+          />
+        )}
+        {activeTab === 'pizarra' && (
+          <ValuacionPizarraView
+            key={`pizarra-${refreshKey}`}
+            canViewFinancials={canViewFinancials}
+          />
+        )}
+        {activeTab === 'movimientos' && (
+          <MovimientosCerealView
+            key={`mov-${refreshKey}`}
+            preselectedSiloId={selectedSiloForMov}
+            onDataChange={handleDataChange}
+          />
+        )}
+        {activeTab === 'galpon' && (
+          <GalponInsumosView
+            key={`galpon-${refreshKey}`}
+            canViewFinancials={canViewFinancials}
+            onDataChange={handleDataChange}
+          />
+        )}
+        {activeTab === 'alertas' && (
+          <AlertasReposicionView
+            key={`alertas-${refreshKey}`}
+            canViewFinancials={canViewFinancials}
+            onDataChange={handleDataChange}
+          />
+        )}
+        {activeTab === 'auditoria' && (
+          <AuditoriaGalponView
+            key={`auditoria-${refreshKey}`}
+            canViewFinancials={canViewFinancials}
+            onDataChange={handleDataChange}
+          />
+        )}
+      </ModuleHeaderNav>
     </div>
   );
 };

@@ -191,7 +191,7 @@ function DashboardView() {
       </header>
 
       {/* Main Body (espacio inferior pb-28 para convivir sin tapar con la Isla Flotante) */}
-      <main className="flex-1 max-w-7xl w-full mx-auto p-4 lg:p-8 pb-28 space-y-6">
+      <main className="flex-1 max-w-[1440px] w-full mx-auto p-4 lg:p-6 pb-28 space-y-6">
 
         {/* ================================================================== */}
         {/* VISTAS DEL MÓDULO 6: CLIMA, LLUVIAS & MAQUINARIA (8 FUNCIONES)     */}
@@ -274,6 +274,7 @@ function DashboardView() {
               groups={[
                 {
                   id: 'equipo',
+                  label: 'Equipo',
                   tabs: [
                     { id: 'colaboradores', label: 'Colaboradores', icon: Users },
                     { id: 'roles', label: 'Roles y Permisos', icon: ShieldCheck },
@@ -281,6 +282,7 @@ function DashboardView() {
                 },
                 {
                   id: 'gobierno',
+                  label: 'Gobierno',
                   tabs: [
                     { id: 'auditoria', label: 'Auditoría', icon: FileText },
                     { id: 'respaldo', label: 'Respaldo', icon: Download },
@@ -288,19 +290,20 @@ function DashboardView() {
                 },
                 {
                   id: 'parametros',
+                  label: 'Parámetros',
                   tabs: [
                     { id: 'parametros_agricolas', label: 'Cultivos & Campañas', icon: Sprout },
                   ],
                 },
               ]}
-            />
-
-            {/* Vistas Módulo 1 */}
-            {activeTab === 'colaboradores' && <ColaboradoresManager />}
-            {activeTab === 'roles' && <RolesManager />}
-            {activeTab === 'auditoria' && <AuditLogViewer />}
-            {activeTab === 'respaldo' && <ExportBackupButton />}
-            {activeTab === 'parametros_agricolas' && <CultivosParamManager />}
+            >
+              {/* Vistas Módulo 1 */}
+              {activeTab === 'colaboradores' && <ColaboradoresManager />}
+              {activeTab === 'roles' && <RolesManager />}
+              {activeTab === 'auditoria' && <AuditLogViewer />}
+              {activeTab === 'respaldo' && <ExportBackupButton />}
+              {activeTab === 'parametros_agricolas' && <CultivosParamManager />}
+            </ModuleHeaderNav>
           </div>
         )}
 

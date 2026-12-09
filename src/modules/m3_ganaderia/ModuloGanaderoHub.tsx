@@ -86,6 +86,7 @@ export const ModuloGanaderoHub: React.FC<Props> = ({
         groups={[
           {
             id: 'pastoreo',
+            label: 'Pastoreo',
             tabs: [
               { id: 'inventario', label: 'Inventario', icon: Users },
               { id: 'potreros', label: 'Potreros', icon: Compass },
@@ -93,6 +94,7 @@ export const ModuloGanaderoHub: React.FC<Props> = ({
           },
           {
             id: 'manga',
+            label: 'Manga RFID',
             tabs: [
               { id: 'rfid', label: 'Bastón RFID', icon: Cpu },
               { id: 'pesadas', label: 'Pesadas GDP', icon: Scale },
@@ -101,51 +103,52 @@ export const ModuloGanaderoHub: React.FC<Props> = ({
           },
           {
             id: 'produccion',
+            label: 'Producción',
             tabs: [
               { id: 'sanidad', label: 'Sanidad', icon: HeartPulse },
               { id: 'costos', label: 'Costos $/kg', icon: DollarSign },
             ],
           },
         ]}
-      />
+      >
+        {/* RENDERIZADO CONDICIONAL DE LA VISTA SELECCIONADA */}
+        <div className="transition-all duration-200">
+          {activeTab === 'parametros' && (
+            <GanaderiaParamManager onDataChanged={triggerRefresh} />
+          )}
 
-      {/* RENDERIZADO CONDICIONAL DE LA VISTA SELECCIONADA */}
-      <div className="transition-all duration-200">
-        {activeTab === 'parametros' && (
-          <GanaderiaParamManager onDataChanged={triggerRefresh} />
-        )}
+          {activeTab === 'inventario' && (
+            <InventarioRodeosView key={refreshKey} onSelectAnimal={irAFicha} onRefresh={triggerRefresh} />
+          )}
 
-        {activeTab === 'inventario' && (
-          <InventarioRodeosView key={refreshKey} onSelectAnimal={irAFicha} onRefresh={triggerRefresh} />
-        )}
+          {activeTab === 'potreros' && (
+            <PotrerosCargaView key={refreshKey} onDataChanged={triggerRefresh} />
+          )}
 
-        {activeTab === 'potreros' && (
-          <PotrerosCargaView key={refreshKey} onDataChanged={triggerRefresh} />
-        )}
+          {activeTab === 'rfid' && (
+            <IngestaRfidView onLecturaConsolidada={triggerRefresh} />
+          )}
 
-        {activeTab === 'rfid' && (
-          <IngestaRfidView onLecturaConsolidada={triggerRefresh} />
-        )}
+          {activeTab === 'ficha' && (
+            <FichaAnimalView
+              animalInicial={animalSeleccionadoFicha}
+              onVolver={() => setActiveTab('inventario')}
+            />
+          )}
 
-        {activeTab === 'ficha' && (
-          <FichaAnimalView
-            animalInicial={animalSeleccionadoFicha}
-            onVolver={() => setActiveTab('inventario')}
-          />
-        )}
+          {activeTab === 'pesadas' && (
+            <PesadasGdpView />
+          )}
 
-        {activeTab === 'pesadas' && (
-          <PesadasGdpView />
-        )}
+          {activeTab === 'sanidad' && (
+            <PlanSanitarioView />
+          )}
 
-        {activeTab === 'sanidad' && (
-          <PlanSanitarioView />
-        )}
-
-        {activeTab === 'costos' && (
-          <CostosGanaderosView canViewFinancials={canViewFinancials} />
-        )}
-      </div>
+          {activeTab === 'costos' && (
+            <CostosGanaderosView canViewFinancials={canViewFinancials} />
+          )}
+        </div>
+      </ModuleHeaderNav>
     </div>
   );
 };

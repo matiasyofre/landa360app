@@ -102,6 +102,7 @@ export const ModuloClimaMaquinariaHub: React.FC<Props> = ({
         groups={[
           {
             id: 'clima',
+            label: 'Clima',
             tabs: [
               { id: 'pluviometro', label: 'Lluvias 12M', icon: CloudRain },
               { id: 'eventos', label: 'Eventos Adversos', icon: CloudLightning },
@@ -110,6 +111,7 @@ export const ModuloClimaMaquinariaHub: React.FC<Props> = ({
           },
           {
             id: 'flota',
+            label: 'Flota',
             tabs: [
               {
                 id: 'maquinaria',
@@ -121,6 +123,7 @@ export const ModuloClimaMaquinariaHub: React.FC<Props> = ({
           },
           {
             id: 'rrhh',
+            label: 'RRHH',
             tabs: [
               {
                 id: 'nomina',
@@ -131,26 +134,26 @@ export const ModuloClimaMaquinariaHub: React.FC<Props> = ({
             ],
           },
         ]}
-      />
-
-      {/* CONTENIDO DE PESTAÑA ACTIVA */}
-      {activeTab === 'pluviometro' && (
-        <PluviometroLluviasView key={`pluv-${refreshKey}`} onDataChange={handleDataChange} />
-      )}
-      {activeTab === 'eventos' && (
-        <EventosAdversosView key={`ev-${refreshKey}`} onDataChange={handleDataChange} />
-      )}
-      {activeTab === 'pronostico' && <PronosticoCoordenadasView key={`pron-${refreshKey}`} />}
-      {activeTab === 'maquinaria' && (
-        <ParqueMaquinariaView
-          key={`maq-${refreshKey}`}
-          canViewFinancials={canViewFinancials}
-          onDataChange={handleDataChange}
-        />
-      )}
-      {activeTab === 'nomina' && (
-        <NominaPrestadoresView key={`nom-${refreshKey}`} onDataChange={handleDataChange} />
-      )}
+      >
+        {/* CONTENIDO DE PESTAÑA ACTIVA */}
+        {activeTab === 'pluviometro' && (
+          <PluviometroLluviasView key={`pluv-${refreshKey}`} onDataChange={handleDataChange} />
+        )}
+        {activeTab === 'eventos' && (
+          <EventosAdversosView key={`ev-${refreshKey}`} onDataChange={handleDataChange} />
+        )}
+        {activeTab === 'pronostico' && <PronosticoCoordenadasView key={`pron-${refreshKey}`} />}
+        {activeTab === 'maquinaria' && (
+          <ParqueMaquinariaView
+            key={`maq-${refreshKey}`}
+            canViewFinancials={canViewFinancials}
+            onDataChange={handleDataChange}
+          />
+        )}
+        {activeTab === 'nomina' && (
+          <NominaPrestadoresView key={`nom-${refreshKey}`} onDataChange={handleDataChange} />
+        )}
+      </ModuleHeaderNav>
     </div>
   );
 };
