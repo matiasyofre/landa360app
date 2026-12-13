@@ -55,7 +55,7 @@ const ENABLED_MODULES = resolveEnabledModules();
 const isModuleEnabled = (mod: ModuleKey) => ENABLED_MODULES.includes(mod);
 
 function DashboardView() {
-  const { user, setUser, tenant, rolActivo, cambiarRolActivo, puedeVerPrecios, logout } = useAuth();
+  const { user, setUser, tenant, rolActivo, cambiarRolActivo, puedeVerPrecios, isTenantLoading, logout } = useAuth();
   const [showWizard, setShowWizard] = useState(false);
   const [moduloActivo, setModuloActivo] = useState<ModuleKey>(
     ENABLED_MODULES[ENABLED_MODULES.length - 1] ?? 'M1'
@@ -102,7 +102,19 @@ function DashboardView() {
     return <LockScreen onUnlock={unlock} />;
   }
 
-  // 3. Onboarding: si el usuario aún no configuró su campo
+  // 2.5. Esperar recuperación del establecimiento existente antes de mostrar Onboarding
+  if (isTenantLoading && !tenant) {
+    return (
+      <div className="min-h-screen bg-campo-blanco flex flex-col items-center justify-center p-6 text-campo-texto">
+        <div className="w-14 h-14 rounded-2xl bg-white border border-campo-borde p-2 shadow-sm flex items-center justify-center mb-3 animate-pulse">
+          <img src="/isotipo_landa360.png" alt="Landa360" className="w-full h-full object-contain" />
+        </div>
+        <p className="text-sm font-bold text-campo-bosque">Cargando tu establecimiento...</p>
+      </div>
+    );
+  }
+
+  // 3. Onboarding: solo si el usuario aún no configuró su campo por primera vez (o lo reabrió manualmente)
   if (!tenant || showWizard) {
     return (
       <div className="min-h-screen bg-campo-blanco p-4 sm:p-8 flex flex-col justify-center">

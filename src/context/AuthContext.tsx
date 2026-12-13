@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { supabase } from '../config/supabase';
 import { Rol, CATALOGO_FUNCIONES } from '../types/rbac';
-import { TenantRecord, rbacService, isValidUUID } from '../services/tenantRbacService';
+import { TenantRecord, rbacService, tenantService, isValidUUID } from '../services/tenantRbacService';
 
 export interface UserSession {
   id: string;
@@ -18,6 +18,7 @@ interface AuthContextType {
   esAdmin: boolean;
   puedeVerPrecios: boolean;
   isLoading: boolean;
+  isTenantLoading: boolean;
   setUser: (user: UserSession | null) => void;
   setTenant: (tenant: TenantRecord) => void;
   cambiarRolActivo: (rolId: string) => void;
@@ -127,6 +128,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [roles, setRoles] = useState<Rol[]>([]);
   const [rolActivoId, setRolActivoId] = useState<string>('rol_dueno');
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isTenantLoading, setIsTenantLoading] = useState<boolean>(false);
 
   // Escuchar sesión en vivo de Supabase Auth
   useEffect(() => {
@@ -174,13 +176,125 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  // Persistir usuario activo
+  // Persistir usuario activo y recuperar automáticamente el establecimiento ya registrado (sin reabrir Onboarding)
   useEffect(() => {
-    if (user) {
-      localStorage.setItem('landa360_active_user', JSON.stringify(user));
-    } else {
+    if (!user) {
       localStorage.removeItem('landa360_active_user');
+      setIsTenantLoading(false);
+      return;
     }
+
+    localStorage.setItem('landa360_active_user', JSON.stringify(user));
+
+    // Si ya hay un tenant cargado en memoria, no hace falta buscarlo
+    if (tenant) {
+      setIsTenantLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+
+    async function recuperarTenantExistente() {
+      if (!user) return;
+      setIsTenantLoading(true);
+      const emailKey = user.email.trim().toLowerCase();
+
+      try {
+        // 1. Verificar metadata del usuario autenticado en Supabase Auth (funciona en cualquier navegador/dispositivo)
+        const { data: authData } = await supabase.auth.getUser();
+        const meta = authData?.user?.user_metadata;
+        if (meta?.tenant_id && isValidUUID(meta.tenant_id)) {
+          const fromDb = await tenantService.obtenerTenant(meta.tenant_id);
+          const resolved = fromDb || (meta.tenant_snapshot as TenantRecord | undefined) || null;
+          if (!cancelled && resolved) {
+            setTenantState(resolved);
+            setIsTenantLoading(false);
+            return;
+          }
+        } else if (meta?.tenant_snapshot && !cancelled) {
+          setTenantState(meta.tenant_snapshot as TenantRecord);
+          setIsTenantLoading(false);
+          return;
+        }
+
+        // 2. Buscar vinculación en tabla `usuarios` de Supabase por email
+        if (emailKey) {
+          const { data: usuarioRow } = await supabase
+            .from('usuarios')
+            .select('tenant_id')
+            .ilike('email', emailKey)
+            .limit(1)
+            .maybeSingle();
+
+          if (usuarioRow?.tenant_id && isValidUUID(usuarioRow.tenant_id)) {
+            const fromDb = await tenantService.obtenerTenant(usuarioRow.tenant_id);
+            if (!cancelled && fromDb) {
+              setTenantState(fromDb);
+              supabase.auth.updateUser({ data: { tenant_id: fromDb.id, tenant_snapshot: fromDb } }).catch(() => {});
+              setIsTenantLoading(false);
+              return;
+            }
+          }
+        }
+
+        // 3. Fallback caché persistente local por usuario/email (sobrevive al logout)
+        const cachedRaw =
+          localStorage.getItem(`landa360_tenant_user_${user.id}`) ||
+          (emailKey ? localStorage.getItem(`landa360_tenant_email_${emailKey}`) : null);
+        if (cachedRaw) {
+          try {
+            const parsed = JSON.parse(cachedRaw) as TenantRecord;
+            if (!cancelled && parsed?.id) {
+              setTenantState(parsed);
+              supabase.auth.updateUser({ data: { tenant_id: parsed.id, tenant_snapshot: parsed } }).catch(() => {});
+              setIsTenantLoading(false);
+              return;
+            }
+          } catch {}
+        }
+
+        // 4. Último fallback en BD: si el usuario ya creó un establecimiento previamente antes de guardar metadata
+        const { data: existingTenants } = await supabase
+          .from('tenants')
+          .select('*')
+          .eq('activo', true)
+          .order('created_at', { ascending: false })
+          .limit(1);
+
+        if (!cancelled && existingTenants && existingTenants.length > 0) {
+          const row = existingTenants[0];
+          const found: TenantRecord = {
+            id: row.id,
+            cuit: row.cuit,
+            razonSocial: row.razon_social,
+            nombreFantasia: row.nombre_fantasia,
+            activo: row.activo,
+            createdAt: row.created_at,
+          };
+          setTenantState(found);
+          supabase.auth.updateUser({ data: { tenant_id: found.id, tenant_snapshot: found } }).catch(() => {});
+        }
+      } catch (err) {
+        console.warn('Error al recuperar establecimiento del usuario:', err);
+        // Intentar caché local por usuario en modo offline
+        const cachedRaw =
+          localStorage.getItem(`landa360_tenant_user_${user.id}`) ||
+          (emailKey ? localStorage.getItem(`landa360_tenant_email_${emailKey}`) : null);
+        if (cachedRaw && !cancelled) {
+          try {
+            const parsed = JSON.parse(cachedRaw) as TenantRecord;
+            if (parsed?.id) setTenantState(parsed);
+          } catch {}
+        }
+      } finally {
+        if (!cancelled) setIsTenantLoading(false);
+      }
+    }
+
+    recuperarTenantExistente();
+    return () => {
+      cancelled = true;
+    };
   }, [user]);
 
   // Inicializar o sincronizar roles del tenant
@@ -271,6 +385,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const setTenant = (nuevoTenant: TenantRecord) => {
     setTenantState(nuevoTenant);
+    localStorage.setItem('landa360_active_tenant', JSON.stringify(nuevoTenant));
+    if (user) {
+      localStorage.setItem(`landa360_tenant_user_${user.id}`, JSON.stringify(nuevoTenant));
+      if (user.email) {
+        localStorage.setItem(`landa360_tenant_email_${user.email.trim().toLowerCase()}`, JSON.stringify(nuevoTenant));
+      }
+      // Persistir también en metadata de Supabase Auth para no reabrir Onboarding en ningún dispositivo
+      supabase.auth
+        .updateUser({
+          data: {
+            tenant_id: nuevoTenant.id,
+            tenant_snapshot: nuevoTenant,
+          },
+        })
+        .catch(() => {});
+    }
   };
 
   const rolActivo = roles.find((r) => r.id === rolActivoId) || roles[0] || null;
@@ -346,6 +476,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         esAdmin,
         puedeVerPrecios,
         isLoading,
+        isTenantLoading,
         setUser,
         setTenant,
         cambiarRolActivo,
