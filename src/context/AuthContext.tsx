@@ -227,6 +227,48 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [tenant]);
 
+  // Resolver automáticamente el rol del usuario autenticado desde la tabla `usuarios` en Supabase
+  useEffect(() => {
+    if (!user || !tenant || roles.length === 0) return;
+    let cancelled = false;
+
+    async function resolverRolUsuario() {
+      if (!tenant || !user) return;
+      if (isValidUUID(tenant.id)) {
+        try {
+          const { data } = await supabase
+            .from('usuarios')
+            .select('rol_id')
+            .eq('tenant_id', tenant.id)
+            .ilike('email', user.email)
+            .maybeSingle();
+
+          if (!cancelled && data?.rol_id && roles.some((r) => r.id === data.rol_id)) {
+            setRolActivoId(data.rol_id);
+            return;
+          }
+        } catch (err) {
+          console.warn('No se pudo resolver rol desde usuarios en Supabase:', err);
+        }
+      }
+      // Fallback: si no está en `usuarios` (ej. dueño creador del campo), asignar Dueño / Administrador
+      if (!cancelled) {
+        const dueno = roles.find(
+          (r) =>
+            r.id === 'rol_dueno' ||
+            r.nombre.toLowerCase().includes('dueño') ||
+            r.nombre.toLowerCase().includes('administrador')
+        );
+        if (dueno) setRolActivoId(dueno.id);
+      }
+    }
+
+    resolverRolUsuario();
+    return () => {
+      cancelled = true;
+    };
+  }, [user, tenant, roles]);
+
   const setTenant = (nuevoTenant: TenantRecord) => {
     setTenantState(nuevoTenant);
   };

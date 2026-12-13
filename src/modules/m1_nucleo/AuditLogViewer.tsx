@@ -2,18 +2,18 @@ import { useState, useEffect } from 'react';
 import { supabase } from '../../config/supabase';
 import { useAuth } from '../../context/AuthContext';
 import { isValidUUID } from '../../services/tenantRbacService';
+import { auditService } from '../../services/auditService';
 import { 
   FileText, 
   Search, 
   RefreshCw, 
-  Lock, 
   Clock, 
   ChevronDown,
   ChevronUp
 } from 'lucide-react';
 
 interface AuditItem {
-  id: number;
+  id: number | string;
   tenant_id: string;
   user_id?: string;
   tabla_afectada: string;
@@ -31,14 +31,17 @@ export function AuditLogViewer() {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [filtroAccion, setFiltroAccion] = useState<string>('todas');
-  const [expandedId, setExpandedId] = useState<number | null>(null);
+  const [expandedId, setExpandedId] = useState<number | string | null>(null);
 
   const cargarLogs = async () => {
     if (!tenant) return;
     setIsLoading(true);
 
+    const localLogs: AuditItem[] = auditService.getLocalLogs(tenant.id);
+
     if (!isValidUUID(tenant.id)) {
-      setLogs([
+      const merged = [
+        ...localLogs,
         {
           id: 1,
           tenant_id: tenant.id,
@@ -48,7 +51,8 @@ export function AuditLogViewer() {
           valores_nuevos: { establecimiento: tenant.nombreFantasia, modo: 'Local / Offline Protegido' },
           created_at: new Date().toISOString()
         }
-      ]);
+      ].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+      setLogs(merged);
       setIsLoading(false);
       return;
     }
@@ -63,8 +67,22 @@ export function AuditLogViewer() {
 
       if (error) throw error;
 
-      if (data && data.length > 0) {
-        setLogs(data);
+      const remoteLogs: AuditItem[] = data && data.length > 0 ? data : [];
+      // Consolidar logs remotos de Supabase + logs locales de módulos (ej. Movimientos de Potreros, Ediciones M3)
+      const combined = [...remoteLogs, ...localLogs];
+      const deduped: AuditItem[] = [];
+      const seen = new Set<string>();
+      for (const item of combined) {
+        const key = `${item.tabla_afectada}|${item.accion}|${item.created_at.slice(0, 19)}|${item.registro_id || ''}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          deduped.push(item);
+        }
+      }
+      deduped.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+
+      if (deduped.length > 0) {
+        setLogs(deduped);
       } else {
         setLogs([
           {
@@ -74,28 +92,23 @@ export function AuditLogViewer() {
             accion: 'ALTA_ESTABLECIMIENTO',
             valores_nuevos: { cuit: tenant.cuit, nombre: tenant.nombreFantasia },
             created_at: new Date().toISOString()
-          },
-          {
-            id: 2,
-            tenant_id: tenant.id,
-            tabla_afectada: 'roles',
-            accion: 'CONFIGURACION_INICIAL',
-            valores_nuevos: { roles_creados: ['Dueño', 'Agrónomo', 'Capataz', 'Contador'] },
-            created_at: new Date(Date.now() - 1000 * 60 * 15).toISOString()
           }
         ]);
       }
     } catch {
-      setLogs([
-        {
-          id: 1,
-          tenant_id: tenant.id,
-          tabla_afectada: 'tenants',
-          accion: 'ALTA_ESTABLECIMIENTO',
-          valores_nuevos: { cuit: tenant.cuit, nombre: tenant.nombreFantasia },
-          created_at: new Date().toISOString()
-        }
-      ]);
+      const fallback = localLogs.length > 0
+        ? localLogs.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+        : [
+            {
+              id: 1,
+              tenant_id: tenant.id,
+              tabla_afectada: 'tenants',
+              accion: 'ALTA_ESTABLECIMIENTO',
+              valores_nuevos: { cuit: tenant.cuit, nombre: tenant.nombreFantasia },
+              created_at: new Date().toISOString()
+            }
+          ];
+      setLogs(fallback);
     } finally {
       setIsLoading(false);
     }
@@ -118,16 +131,7 @@ export function AuditLogViewer() {
       {/* Header con Indicador de Inmutabilidad */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-campo-card p-5 rounded-2xl border border-campo-borde shadow-sm">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-campo-arena text-campo-bosque border border-campo-borde">
-              FN-1.4 &bull; Trazabilidad & Compliance
-            </span>
-            <span className="flex items-center gap-1 text-[11px] font-mono text-campo-bosque bg-campo-arena px-2 py-0.5 rounded border border-campo-borde font-semibold">
-              <Lock className="w-3 h-3 text-campo-oliva" />
-              <span>Inmutable (Append-Only)</span>
-            </span>
-          </div>
-          <h2 className="text-lg font-bold text-campo-texto mt-1">
+          <h2 className="text-lg font-bold text-campo-texto">
             Bitácora Oficial de Auditoría
           </h2>
           <p className="text-xs text-campo-muted">

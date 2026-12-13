@@ -18,6 +18,7 @@ import {
   InconsistenciaGanadera,
   LecturaRFID
 } from '../types/ganaderia';
+import { auditService } from './auditService';
 
 const STORAGE_KEY_CATEGORIAS = 'landa360_ganaderia_categorias';
 const STORAGE_KEY_RODEOS = 'landa360_ganaderia_rodeos';
@@ -386,14 +387,16 @@ export const ganaderiaService = {
 
     const cat = categorias.find(c => c.id === animal.categoria_id);
     const rod = rodeos.find(r => r.id === animal.rodeo_id);
-    const pot = potreros.find(p => p.id === animal.potrero_id);
+    const resolvedPotreroId = animal.potrero_id || rod?.potrero_id || undefined;
+    const pot = potreros.find(p => p.id === resolvedPotreroId);
 
     const enriched: Animal = {
       ...animal,
+      potrero_id: resolvedPotreroId,
       categoria_nombre: cat ? cat.nombre : animal.categoria_nombre,
       factor_ev: cat ? cat.factor_ev : (animal.factor_ev || 1.0),
       rodeo_nombre: rod ? rod.nombre : animal.rodeo_nombre,
-      potrero_nombre: pot ? pot.nombre : animal.potrero_nombre,
+      potrero_nombre: pot ? pot.nombre : (resolvedPotreroId === 'corral' ? 'Corral / Manga' : animal.potrero_nombre),
     };
 
     const idx = list.findIndex(a =>
@@ -402,18 +405,40 @@ export const ganaderiaService = {
       (animal.caravana_visual && a.caravana_visual === animal.caravana_visual)
     );
 
-    if (idx >= 0) {
+    const esEdicion = idx >= 0;
+    const anterior = esEdicion ? { ...list[idx] } : undefined;
+    if (esEdicion) {
       list[idx] = { ...list[idx], ...enriched };
     } else {
       list.push(enriched);
     }
     localStorage.setItem(tenantStorageKey(STORAGE_KEY_ANIMALES), JSON.stringify(list));
+
+    auditService.registrarEvento({
+      tablaAfectada: 'animales',
+      registroId: enriched.id,
+      accion: esEdicion ? 'UPDATE' : 'INSERT',
+      valoresAnteriores: anterior ? { caravana: anterior.caravana_visual, peso: anterior.peso_actual_kg, potrero: anterior.potrero_nombre } : undefined,
+      valoresNuevos: { caravana: enriched.caravana_visual, categoria: enriched.categoria_nombre, rodeo: enriched.rodeo_nombre, potrero: enriched.potrero_nombre, peso: enriched.peso_actual_kg },
+    });
+
     return list;
   },
 
   deleteAnimal(id: string): Animal[] {
-    const list = this.getAnimales().filter(a => a.id !== id);
+    const actuales = this.getAnimales();
+    const eliminado = actuales.find(a => a.id === id);
+    const list = actuales.filter(a => a.id !== id);
     localStorage.setItem(tenantStorageKey(STORAGE_KEY_ANIMALES), JSON.stringify(list));
+
+    if (eliminado) {
+      auditService.registrarEvento({
+        tablaAfectada: 'animales',
+        registroId: id,
+        accion: 'DELETE',
+        valoresAnteriores: { caravana: eliminado.caravana_visual, rfid: eliminado.caravana_rfid, rodeo: eliminado.rodeo_nombre, potrero: eliminado.potrero_nombre },
+      });
+    }
     return list;
   },
 
@@ -460,21 +485,24 @@ export const ganaderiaService = {
     list.unshift(nuevo);
     localStorage.setItem(tenantStorageKey(STORAGE_KEY_MOVIMIENTOS), JSON.stringify(list));
 
-    // Actualizar potrero en el rodeo
-    const rodeosActuales = this.getRodeos();
-    const rodeoIdx = rodeosActuales.findIndex(r => r.id === mov.rodeo_id);
-    if (rodeoIdx >= 0) {
-      rodeosActuales[rodeoIdx].potrero_id = mov.potrero_destino_id;
-      rodeosActuales[rodeoIdx].potrero_nombre = mov.potrero_destino_id === 'corral'
-        ? 'Corral / Manga'
-        : (dest ? dest.nombre : undefined);
-      localStorage.setItem(tenantStorageKey(STORAGE_KEY_RODEOS), JSON.stringify(rodeosActuales));
-    }
-
-    // Actualizar potrero de los animales del rodeo
+    // Actualizar potrero de los animales del rodeo (soporta movimiento total o parcial)
     const animales = this.getAnimales();
+    const candidatosOrigen = animales.filter(
+      a =>
+        a.rodeo_id === mov.rodeo_id &&
+        a.estado === 'Activo' &&
+        (!mov.potrero_origen_id || !a.potrero_id || a.potrero_id === mov.potrero_origen_id)
+    );
+    const totalCandidatos = candidatosOrigen.length;
+    const cantidadAMover =
+      mov.cantidad_cabezas > 0 && mov.cantidad_cabezas < totalCandidatos
+        ? mov.cantidad_cabezas
+        : totalCandidatos;
+    const idsAMover = new Set(candidatosOrigen.slice(0, cantidadAMover).map(a => a.id));
+    const esMovimientoParcial = totalCandidatos > 0 && cantidadAMover < totalCandidatos;
+
     const actualizados = animales.map(a => {
-      if (a.rodeo_id === mov.rodeo_id) {
+      if (idsAMover.has(a.id)) {
         return {
           ...a,
           potrero_id: mov.potrero_destino_id,
@@ -486,6 +514,36 @@ export const ganaderiaService = {
       return a;
     });
     localStorage.setItem(tenantStorageKey(STORAGE_KEY_ANIMALES), JSON.stringify(actualizados));
+
+    // Solo actualizar potrero por defecto del rodeo si se movió la totalidad (o no tenía animales cargados)
+    if (!esMovimientoParcial) {
+      const rodeosActuales = this.getRodeos();
+      const rodeoIdx = rodeosActuales.findIndex(r => r.id === mov.rodeo_id);
+      if (rodeoIdx >= 0) {
+        rodeosActuales[rodeoIdx].potrero_id = mov.potrero_destino_id;
+        rodeosActuales[rodeoIdx].potrero_nombre = mov.potrero_destino_id === 'corral'
+          ? 'Corral / Manga'
+          : (dest ? dest.nombre : undefined);
+        localStorage.setItem(tenantStorageKey(STORAGE_KEY_RODEOS), JSON.stringify(rodeosActuales));
+      }
+    }
+
+    // Consolidar en Bitácora Oficial de Auditoría
+    auditService.registrarEvento({
+      tablaAfectada: 'movimientos_hacienda',
+      registroId: nuevo.id,
+      accion: esMovimientoParcial ? 'MOVIMIENTO_PARCIAL_POTRERO' : 'MOVIMIENTO_POTRERO',
+      valoresAnteriores: { potrero_origen: origNombre },
+      valoresNuevos: {
+        rodeo: nuevo.rodeo_nombre,
+        potrero_origen: origNombre,
+        potrero_destino: destNombre,
+        cantidad_cabezas: nuevo.cantidad_cabezas,
+        parcial: esMovimientoParcial,
+        motivo: nuevo.motivo,
+        responsable: nuevo.responsable || 'Operador de Campo',
+      },
+    });
 
     return nuevo;
   },
@@ -766,7 +824,50 @@ export const ganaderiaService = {
 
     list.unshift(nuevo);
     localStorage.setItem(tenantStorageKey(STORAGE_KEY_SANIDAD), JSON.stringify(list));
+
+    auditService.registrarEvento({
+      tablaAfectada: 'eventos_sanitarios',
+      registroId: nuevo.id,
+      accion: 'INSERT',
+      valoresNuevos: { farmaco: nuevo.farmaco_nombre, rodeo: nuevo.rodeo_nombre, cabezas: nuevo.cantidad_animales, fecha: nuevo.fecha },
+    });
+
     return nuevo;
+  },
+
+  updateEventoSanitario(evento: EventoSanitario): EventoSanitario[] {
+    const list = this.getEventosSanitarios();
+    const farmacos = this.getFarmacos();
+    const farm = farmacos.find(f => f.id === evento.farmaco_id);
+
+    let fechaFinCarencia = evento.fecha_fin_carencia;
+    if (farm && farm.dias_carencia_faena > 0) {
+      const d = new Date(evento.fecha);
+      d.setDate(d.getDate() + farm.dias_carencia_faena);
+      fechaFinCarencia = d.toISOString().split('T')[0];
+    } else if (farm && farm.dias_carencia_faena === 0) {
+      fechaFinCarencia = undefined;
+    }
+
+    const actualizado: EventoSanitario = {
+      ...evento,
+      farmaco_nombre: farm ? farm.nombre_comercial : evento.farmaco_nombre,
+      fecha_fin_carencia: fechaFinCarencia,
+    };
+
+    const anterior = list.find(e => e.id === evento.id);
+    const updated = list.map(e => (e.id === evento.id ? actualizado : e));
+    localStorage.setItem(tenantStorageKey(STORAGE_KEY_SANIDAD), JSON.stringify(updated));
+
+    auditService.registrarEvento({
+      tablaAfectada: 'eventos_sanitarios',
+      registroId: actualizado.id,
+      accion: 'UPDATE',
+      valoresAnteriores: anterior ? { farmaco: anterior.farmaco_nombre, dosis: anterior.dosis_aplicada, cabezas: anterior.cantidad_animales } : undefined,
+      valoresNuevos: { farmaco: actualizado.farmaco_nombre, dosis: actualizado.dosis_aplicada, cabezas: actualizado.cantidad_animales, fecha: actualizado.fecha },
+    });
+
+    return updated;
   },
 
   // --- COSTOS GANADEROS (FN-3.9) - CERO MOCK ---

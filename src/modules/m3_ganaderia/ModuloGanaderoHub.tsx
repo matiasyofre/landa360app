@@ -5,7 +5,6 @@
 
 import React, { useState, useEffect } from 'react';
 import { ModuleHeaderNav } from '../../components/ModuleHeaderNav';
-import { GanaderiaParamManager } from './GanaderiaParamManager';
 import { InventarioRodeosView } from './InventarioRodeosView';
 import { PotrerosCargaView } from './PotrerosCargaView';
 import { IngestaRfidView } from './IngestaRfidView';
@@ -23,7 +22,6 @@ import {
   Scale,
   HeartPulse,
   DollarSign,
-  Settings,
 } from 'lucide-react';
 
 interface Props {
@@ -38,13 +36,13 @@ export const ModuloGanaderoHub: React.FC<Props> = ({
   requestedTabSeq,
 }) => {
   const [activeTab, setActiveTab] = useState<
-    'inventario' | 'potreros' | 'rfid' | 'ficha' | 'pesadas' | 'sanidad' | 'costos' | 'parametros'
+    'inventario' | 'potreros' | 'rfid' | 'ficha' | 'pesadas' | 'sanidad' | 'costos'
   >('inventario');
 
   useEffect(() => {
     if (
       requestedTab &&
-      ['inventario', 'potreros', 'rfid', 'ficha', 'pesadas', 'sanidad', 'costos', 'parametros'].includes(requestedTab)
+      ['inventario', 'potreros', 'rfid', 'ficha', 'pesadas', 'sanidad', 'costos'].includes(requestedTab)
     ) {
       setActiveTab(requestedTab as typeof activeTab);
     }
@@ -67,20 +65,6 @@ export const ModuloGanaderoHub: React.FC<Props> = ({
         icon={Beef}
         title="Ganadería & Trazabilidad RFID"
         subtitle="Control de rodeos y cría IATF, mapa táctico de potreros (EV/ha), bastón electrónico, pesadas GDP, sanidad y costos."
-        rightSlot={
-          <button
-            type="button"
-            onClick={() => setActiveTab('parametros')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all border ${
-              activeTab === 'parametros'
-                ? 'bg-[#24382C] text-white border-[#24382C] shadow-sm'
-                : 'bg-[#F7F7F2] text-[#24382C] border-[#DDDCD1] hover:bg-[#E9E5D9]'
-            }`}
-          >
-            <Settings className="w-3.5 h-3.5 text-[#83A653]" />
-            Parámetros
-          </button>
-        }
         activeTab={activeTab}
         onTabChange={setActiveTab}
         groups={[
@@ -113,10 +97,6 @@ export const ModuloGanaderoHub: React.FC<Props> = ({
       >
         {/* RENDERIZADO CONDICIONAL DE LA VISTA SELECCIONADA */}
         <div className="transition-all duration-200">
-          {activeTab === 'parametros' && (
-            <GanaderiaParamManager onDataChanged={triggerRefresh} />
-          )}
-
           {activeTab === 'inventario' && (
             <InventarioRodeosView key={refreshKey} onSelectAnimal={irAFicha} onRefresh={triggerRefresh} />
           )}

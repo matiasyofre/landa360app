@@ -6,6 +6,7 @@
 
 import React, { useState } from 'react';
 import { ganaderiaService } from '../../services/ganaderiaService';
+import { parametrosService } from '../../services/parametrosService';
 import { CostoGanadero, Rodeo, RubroCostoGanadero } from '../../types/ganaderia';
 import { DollarSign, Plus, Lock, TrendingDown, PieChart, ShieldCheck } from 'lucide-react';
 
@@ -16,26 +17,27 @@ interface Props {
 export const CostosGanaderosView: React.FC<Props> = ({ canViewFinancials = true }) => {
   const [costos, setCostos] = useState<CostoGanadero[]>(ganaderiaService.getCostos());
   const [rodeos] = useState<Rodeo[]>(ganaderiaService.getRodeos());
+  const rubrosDisponibles = parametrosService.getRubrosCosto();
 
   const [modalCosto, setModalCosto] = useState(false);
   const [formCosto, setFormCosto] = useState<Partial<CostoGanadero>>({
     fecha: new Date().toISOString().split('T')[0],
     rodeo_id: rodeos[0]?.id || '',
-    rubro: 'Alimentación y Pasturas',
+    rubro: (rubrosDisponibles[0]?.nombre || 'Alimentación y Pasturas') as RubroCostoGanadero,
     monto_usd: 500,
     monto_ars: 625000,
     descripcion: '',
     comprobante_nro: ''
   });
 
-  // Si no tiene permisos FN-1.3 (e.g. Capataz o Contratista)
+  // Si no tiene permisos de privacidad financiera
   if (!canViewFinancials) {
     return (
       <div className="bg-[#FFFFFF] rounded-2xl border border-[#DDDCD1] p-12 text-center shadow-sm">
         <div className="w-14 h-14 rounded-2xl bg-[#C65B50]/15 flex items-center justify-center text-[#C65B50] mx-auto mb-4">
           <Lock className="w-7 h-7" />
         </div>
-        <h3 className="text-base font-bold text-[#24382C] mb-1">Módulo de Costos Protegido (FN-1.3)</h3>
+        <h3 className="text-base font-bold text-[#24382C] mb-1">Módulo de Costos Protegido</h3>
         <p className="text-xs text-[#74796D] max-w-md mx-auto">
           Su rol operativo actual no cuenta con autorización para visualizar márgenes y costos directos de hacienda.
         </p>
@@ -84,7 +86,7 @@ export const CostosGanaderosView: React.FC<Props> = ({ canViewFinancials = true 
             <h3 className="text-lg font-bold text-[#24382C]">Costos Ganaderos & Costo por Kilo Producido ($/kg)</h3>
           </div>
           <p className="text-xs text-[#74796D] mt-0.5">
-            Asignación directa de suplementación, pasturas, sanidad y jornales para calcular el costo real de conversión (FN-3.9).
+            Asignación directa de suplementación, pasturas, sanidad y jornales para calcular el costo real de conversión.
           </p>
         </div>
 
@@ -142,7 +144,7 @@ export const CostosGanaderosView: React.FC<Props> = ({ canViewFinancials = true 
             <ShieldCheck className="w-6 h-6" />
           </div>
           <div>
-            <p className="text-xs font-semibold text-[#74796D] uppercase">Seguridad FN-1.3</p>
+            <p className="text-xs font-semibold text-[#74796D] uppercase">Seguridad</p>
             <p className="text-sm font-bold text-[#38845A]">Acceso Restringido</p>
             <p className="text-[11px] text-[#74796D]">Oculto para personal de manga</p>
           </div>
@@ -153,7 +155,7 @@ export const CostosGanaderosView: React.FC<Props> = ({ canViewFinancials = true 
       <div className="bg-[#FFFFFF] rounded-2xl border border-[#DDDCD1] shadow-sm overflow-hidden">
         <div className="px-5 py-4 border-b border-[#DDDCD1] flex justify-between items-center bg-[#F7F7F2]/60">
           <h4 className="font-bold text-sm text-[#24382C]">Detalle de Gastos Directos Imputados</h4>
-          <span className="text-xs text-[#74796D]">FN-3.9 Finanzas Ganaderas</span>
+          <span className="text-xs text-[#74796D]">Finanzas Ganaderas</span>
         </div>
 
         <div className="overflow-x-auto">
@@ -220,11 +222,9 @@ export const CostosGanaderosView: React.FC<Props> = ({ canViewFinancials = true 
                     onChange={e => setFormCosto({ ...formCosto, rubro: e.target.value as RubroCostoGanadero })}
                     className="w-full px-3 py-2 border border-[#DDDCD1] rounded-lg focus:outline-none focus:border-[#83A653]"
                   >
-                    <option value="Alimentación y Pasturas">Alimentación y Pasturas</option>
-                    <option value="Sanidad y Veterinaria">Sanidad y Veterinaria</option>
-                    <option value="Manga y Personal">Manga y Personal</option>
-                    <option value="Fletes y Guías">Fletes y Guías</option>
-                    <option value="Otros">Otros</option>
+                    {rubrosDisponibles.map(rub => (
+                      <option key={rub.id} value={rub.nombre}>{rub.nombre}</option>
+                    ))}
                   </select>
                 </div>
                 <div>

@@ -4,7 +4,6 @@ import {
   Mail, 
   User, 
   ArrowRight, 
-  ShieldCheck, 
   AlertCircle, 
   CheckCircle2, 
   Loader2, 
@@ -128,14 +127,6 @@ export function AuthScreen({ onAuthSuccess }: AuthScreenProps) {
     }
   };
 
-  const handleDemoLogin = (rolNombre: string, emailDemo: string, rolIdDemo: string) => {
-    onAuthSuccess({
-      id: `usr_demo_${rolNombre.toLowerCase().replace(/[^a-z]/g, '')}`,
-      email: emailDemo,
-      nombreCompleto: `${rolNombre} Landa360`
-    }, rolIdDemo);
-  };
-
   return (
     <div className="min-h-screen bg-campo-blanco flex flex-col justify-center items-center p-4">
       <div className="w-full max-w-md space-y-6">
@@ -147,9 +138,6 @@ export function AuthScreen({ onAuthSuccess }: AuthScreenProps) {
             alt="Landa360 — Gestión Agropecuaria Integral"
             className="w-56 sm:w-64 md:w-72 max-w-[85%] h-auto mx-auto object-contain select-none"
           />
-          <p className="text-xs sm:text-sm text-campo-muted max-w-sm mx-auto">
-            Acceso Seguro con Aislamiento RLS
-          </p>
         </div>
 
         {/* Tarjeta de Formulario en Blanco Puro con borde Arena */}
@@ -284,43 +272,6 @@ export function AuthScreen({ onAuthSuccess }: AuthScreenProps) {
             </button>
           </form>
 
-          {/* Separador */}
-          <div className="relative my-4">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-campo-borde"></div>
-            </div>
-            <div className="relative flex justify-center text-[10px] uppercase font-mono">
-              <span className="bg-campo-card px-2 text-campo-muted">O ingresar como rol de prueba</span>
-            </div>
-          </div>
-
-          {/* Accesos rápidos de prueba por rol */}
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => handleDemoLogin('Dueño / Administrador', 'dueno@landa360.com', 'rol_dueno')}
-              className="p-2.5 rounded-xl bg-campo-blanco hover:bg-campo-arena border border-campo-borde text-left transition-colors"
-            >
-              <span className="text-[11px] font-bold text-campo-texto block">Dueño</span>
-              <span className="text-[10px] text-campo-oliva font-mono">Acceso total + balances</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleDemoLogin('Capataz a Campo', 'capataz@landa360.com', 'rol_capataz')}
-              className="p-2.5 rounded-xl bg-campo-blanco hover:bg-campo-arena border border-campo-borde text-left transition-colors"
-            >
-              <span className="text-[11px] font-bold text-campo-texto block">Capataz</span>
-              <span className="text-[10px] text-campo-alerta font-mono">Costos 100% ocultos</span>
-            </button>
-          </div>
-
-        </div>
-
-        {/* Footer de Seguridad */}
-        <div className="text-center text-[11px] text-campo-muted flex items-center justify-center gap-1.5 font-mono">
-          <ShieldCheck className="w-3.5 h-3.5 text-campo-verde" />
-          <span>Autenticación Cifrada TLS 1.3 &bull; Supabase Auth JWT</span>
         </div>
 
       </div>

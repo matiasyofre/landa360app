@@ -5,6 +5,7 @@
 
 import React, { useState } from 'react';
 import { ganaderiaService } from '../../services/ganaderiaService';
+import { parametrosService } from '../../services/parametrosService';
 import { PotreroGanadero, Rodeo, MovimientoHacienda } from '../../types/ganaderia';
 import { Compass, ArrowRightLeft, Plus, Clock, Trees, Edit2, Trash2, LayoutGrid, List } from 'lucide-react';
 import { MapaInteractivoPotreros } from './MapaInteractivoPotreros';
@@ -40,13 +41,16 @@ export const PotrerosCargaView: React.FC<Props> = ({ onDataChanged }) => {
     }
   };
 
-  // Modal Movimiento Ágil en 2 Toques (FN-3.3)
+  // Modal Movimiento Ágil
+  const motivosDisponibles = parametrosService.getMotivosMovimiento();
   const [modalMov, setModalMov] = useState(false);
   const [movForm, setMovForm] = useState({
     rodeo_id: rodeos[0]?.id || '',
     potrero_origen_id: potreros[0]?.id || '',
     potrero_destino_id: potreros[1]?.id || '',
-    motivo: 'Rotación de pasturas',
+    modo_cantidad: 'todo' as 'todo' | 'parcial',
+    cantidad_parcial: 1,
+    motivo: motivosDisponibles[0]?.nombre || 'Rotación de pasturas / Descanso',
     responsable: 'Capataz de Campo',
     observaciones: ''
   });
@@ -123,9 +127,22 @@ export const PotrerosCargaView: React.FC<Props> = ({ onDataChanged }) => {
     e.preventDefault();
     if (!movForm.potrero_destino_id || !movForm.rodeo_id) return;
 
-    // Calcular cuántos animales tiene ese rodeo
-    const animalesDelRodeo = ganaderiaService.getAnimales().filter(a => a.rodeo_id === movForm.rodeo_id && a.estado === 'Activo');
-    const cabezas = animalesDelRodeo.length > 0 ? animalesDelRodeo.length : 1;
+    // Calcular cuántos animales tiene ese rodeo (en origen o total)
+    const animalesDelRodeo = ganaderiaService
+      .getAnimales()
+      .filter(
+        a =>
+          a.rodeo_id === movForm.rodeo_id &&
+          a.estado === 'Activo' &&
+          (!movForm.potrero_origen_id || !a.potrero_id || a.potrero_id === movForm.potrero_origen_id)
+      );
+    const totalDisponibles = animalesDelRodeo.length;
+    const cabezas =
+      movForm.modo_cantidad === 'parcial'
+        ? Math.max(1, Math.min(Number(movForm.cantidad_parcial) || 1, totalDisponibles || Number(movForm.cantidad_parcial) || 1))
+        : totalDisponibles > 0
+        ? totalDisponibles
+        : 1;
 
     ganaderiaService.registrarMovimiento({
       tenant_id: 'default',
@@ -154,7 +171,7 @@ export const PotrerosCargaView: React.FC<Props> = ({ onDataChanged }) => {
             <h3 className="text-lg font-bold text-[#24382C]">Manejo de Potreros y Pastoreo Rotativo</h3>
           </div>
           <p className="text-xs text-[#74796D] mt-0.5">
-            Cálculo instantáneo de carga en Equivalente Vaca por Hectárea (EV/ha) y registro ágil de cambios de potrero (FN-3.2 y FN-3.3).
+            Cálculo instantáneo de carga en Equivalente Vaca por Hectárea (EV/ha) y registro ágil de cambios de potrero.
           </p>
         </div>
 
@@ -412,8 +429,8 @@ export const PotrerosCargaView: React.FC<Props> = ({ onDataChanged }) => {
                 <ArrowRightLeft className="w-4 h-4" />
               </div>
               <div>
-                <h3 className="text-base font-bold text-[#24382C]">Movimiento Ágil de Rodeo</h3>
-                <p className="text-[11px] text-[#74796D]">Registro de campo en 2 toques (FN-3.3)</p>
+                <h3 className="text-base font-bold text-[#24382C]">Movimiento de Rodeo</h3>
+                <p className="text-[11px] text-[#74796D]">Traslado total o parcial de animales entre potreros</p>
               </div>
             </div>
 
@@ -472,6 +489,60 @@ export const PotrerosCargaView: React.FC<Props> = ({ onDataChanged }) => {
                 </div>
               </div>
 
+              {/* Cantidad a Mover: Total o Parcial */}
+              <div className="p-3 bg-[#F7F7F2] rounded-xl border border-[#DDDCD1] space-y-2">
+                <label className="block font-semibold text-[#343B2D]">Cantidad de Animales a Mover</label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setMovForm({ ...movForm, modo_cantidad: 'todo' })}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all ${
+                      movForm.modo_cantidad === 'todo'
+                        ? 'bg-[#24382C] text-white border-[#24382C]'
+                        : 'bg-white text-[#74796D] border-[#DDDCD1]'
+                    }`}
+                  >
+                    Todo el rodeo
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMovForm({ ...movForm, modo_cantidad: 'parcial' })}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all ${
+                      movForm.modo_cantidad === 'parcial'
+                        ? 'bg-[#24382C] text-white border-[#24382C]'
+                        : 'bg-white text-[#74796D] border-[#DDDCD1]'
+                    }`}
+                  >
+                    Cantidad parcial
+                  </button>
+                </div>
+                {movForm.modo_cantidad === 'parcial' && (
+                  <div className="pt-1">
+                    <label className="block text-[11px] text-[#74796D] mb-1">
+                      Cabezas a trasladar (disponibles en rodeo:{' '}
+                      <strong>
+                        {ganaderiaService
+                          .getAnimales()
+                          .filter(
+                            a =>
+                              a.rodeo_id === movForm.rodeo_id &&
+                              a.estado === 'Activo' &&
+                              (!movForm.potrero_origen_id || !a.potrero_id || a.potrero_id === movForm.potrero_origen_id)
+                          ).length}
+                      </strong>
+                      )
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      value={movForm.cantidad_parcial}
+                      onChange={e => setMovForm({ ...movForm, cantidad_parcial: Math.max(1, Number(e.target.value) || 1) })}
+                      className="w-full px-3 py-1.5 bg-white border border-[#DDDCD1] rounded-lg font-mono font-bold text-[#24382C] focus:outline-none focus:border-[#83A653]"
+                    />
+                  </div>
+                )}
+              </div>
+
               <div>
                 <label className="block font-semibold text-[#343B2D] mb-1">Motivo del Movimiento</label>
                 <select
@@ -479,11 +550,9 @@ export const PotrerosCargaView: React.FC<Props> = ({ onDataChanged }) => {
                   onChange={e => setMovForm({ ...movForm, motivo: e.target.value })}
                   className="w-full px-3 py-2 border border-[#DDDCD1] rounded-lg focus:outline-none focus:border-[#83A653]"
                 >
-                  <option value="Rotación de pasturas">Rotación de pasturas / Descanso</option>
-                  <option value="Encierre a corral">Encierre a corral / Destete</option>
-                  <option value="Control de manga / Balanza">Control de manga / Balanza</option>
-                  <option value="Sanitario">Tratamiento Sanitario</option>
-                  <option value="Climático / Emergencia">Climático / Emergencia</option>
+                  {motivosDisponibles.map(mot => (
+                    <option key={mot.id} value={mot.nombre}>{mot.nombre}</option>
+                  ))}
                 </select>
               </div>
 

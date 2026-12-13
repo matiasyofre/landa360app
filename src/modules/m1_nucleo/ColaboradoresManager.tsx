@@ -221,13 +221,7 @@ export function ColaboradoresManager() {
       {/* Barra de Título y Botón */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-campo-card p-5 rounded-2xl border border-campo-borde shadow-sm">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-campo-arena text-campo-bosque border border-campo-borde">
-              FN-1.2 &bull; Nómina de Usuarios
-            </span>
-            <span className="text-xs text-campo-muted">Equipo del Establecimiento</span>
-          </div>
-          <h2 className="text-lg font-bold text-campo-texto mt-1">
+          <h2 className="text-lg font-bold text-campo-texto">
             Colaboradores e Invitaciones por Email
           </h2>
           <p className="text-xs text-campo-muted">

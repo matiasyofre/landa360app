@@ -8,10 +8,8 @@ import {
   CheckCircle2, 
   ArrowRight, 
   ArrowLeft, 
-  Sparkles,
   Tractor,
   Layers,
-  Clock,
   Loader2,
   LogOut
 } from 'lucide-react';
@@ -115,15 +113,6 @@ export function OnboardingWizard({ onComplete }: OnboardingProps) {
       {/* Header con Badge de Tiempo QA */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-campo-borde pb-5 mb-6">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-campo-arena text-campo-bosque border border-campo-borde">
-              FN-1.6 &bull; Onboarding Guiado
-            </span>
-            <span className="flex items-center gap-1 text-[11px] font-mono text-campo-muted bg-campo-blanco px-2 py-0.5 rounded border border-campo-borde">
-              <Clock className="w-3 h-3 text-campo-verde" />
-              <span>Tiempo estimado: &lt; 5 min</span>
-            </span>
-          </div>
           <h2 className="text-xl sm:text-2xl font-extrabold text-campo-texto">
             Armá tu Campo en 3 Simples Pasos
           </h2>
@@ -313,13 +302,6 @@ export function OnboardingWizard({ onComplete }: OnboardingProps) {
                 className="w-full bg-campo-card border border-campo-borde rounded-lg px-3 py-1.5 text-xs text-campo-texto"
               />
             </div>
-          </div>
-
-          <div className="p-3 bg-campo-arena border border-campo-borde rounded-2xl flex items-center gap-3">
-            <Sparkles className="w-5 h-5 text-campo-verde shrink-0" />
-            <p className="text-xs text-campo-texto">
-              Al confirmar, se guardará en <strong>Supabase</strong> con aislamiento de datos por tu CUIT (RLS) y se activarán los 7 módulos del Escenario A.
-            </p>
           </div>
         </div>
       )}
