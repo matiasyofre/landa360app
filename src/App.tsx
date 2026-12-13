@@ -13,6 +13,8 @@ import { ModuloStockHub } from './modules/m4_stock/ModuloStockHub';
 import { ModuloFinanzasHub } from './modules/m5_finanzas/ModuloFinanzasHub';
 import { LockScreen } from './modules/m1_nucleo/LockScreen';
 import { useInactivityLock } from './hooks/useInactivityLock';
+import { FloatingDockNav, LANDA_MODULES_META, NavModuleKey } from './components/FloatingDockNav';
+import { ModuleHeaderNav } from './components/ModuleHeaderNav';
 import {
   Building2,
   Wifi,
@@ -23,13 +25,9 @@ import {
   RefreshCw,
   LogOut,
   User,
-  Sparkles,
   Sprout,
-  Tractor,
   Shield,
-  Beef,
-  Warehouse,
-  Landmark
+  LayoutGrid
 } from 'lucide-react';
 
 type ModuleKey = 'M1' | 'M2' | 'M3' | 'M4' | 'M5';
@@ -62,7 +60,27 @@ function DashboardView() {
   const [moduloActivo, setModuloActivo] = useState<ModuleKey>(
     ENABLED_MODULES[ENABLED_MODULES.length - 1] ?? 'M1'
   );
+  const [bentoOpen, setBentoOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'colaboradores' | 'roles' | 'auditoria' | 'respaldo' | 'parametros_agricolas'>('colaboradores');
+  const [navRequest, setNavRequest] = useState<{ mod: ModuleKey; tab?: string; seq: number }>({
+    mod: ENABLED_MODULES[ENABLED_MODULES.length - 1] ?? 'M1',
+    seq: 0,
+  });
+
+  const activeMeta = LANDA_MODULES_META.find((m) => m.key === moduloActivo) ?? LANDA_MODULES_META[0];
+
+  const handleSelectModulo = (mod: NavModuleKey, subTabId?: string) => {
+    const targetMod = mod as ModuleKey;
+    if (!isModuleEnabled(targetMod)) return;
+    setModuloActivo(targetMod);
+    if (subTabId) {
+      if (targetMod === 'M1') {
+        setActiveTab(subTabId as typeof activeTab);
+      } else {
+        setNavRequest((prev) => ({ mod: targetMod, tab: subTabId, seq: prev.seq + 1 }));
+      }
+    }
+  };
 
   // Blindaje Zero-Trust: Auto-Logout por inactividad a los 15 minutos
   const { isLocked, unlock } = useInactivityLock(15, Boolean(user && tenant));
@@ -111,9 +129,14 @@ function DashboardView() {
           <div>
             <div className="flex items-center gap-2">
               <span className="font-extrabold text-base tracking-tight text-white">Landa360</span>
-              <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-campo-verde/30 text-campo-arena border border-campo-verde/50 font-semibold">
-                Módulo 1 &bull; Seguridad & RLS
-              </span>
+              <button
+                onClick={() => setBentoOpen(true)}
+                title="Cambiar de módulo (Ctrl+K)"
+                className="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-campo-verde/30 hover:bg-campo-verde/50 text-campo-arena border border-campo-verde/50 font-semibold transition-colors flex items-center gap-1.5"
+              >
+                <LayoutGrid className="w-2.5 h-2.5 text-campo-verde" />
+                <span>{activeMeta.title}</span>
+              </button>
             </div>
             {/* Establecimiento activo */}
             <div className="flex items-center gap-2 text-[11px] text-campo-arena">
@@ -173,84 +196,7 @@ function DashboardView() {
       </header>
 
       {/* Main Body */}
-      <main className="flex-1 max-w-7xl w-full mx-auto p-4 lg:p-8 space-y-6">
-
-        {/* Selector Maestro de Módulos (Catálogo de Funcionalidades) */}
-        <div className="flex items-center gap-2 bg-campo-card p-1.5 rounded-2xl border border-campo-borde shadow-sm overflow-x-auto">
-          {isModuleEnabled('M1') && (
-            <button
-              onClick={() => setModuloActivo('M1')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap ${moduloActivo === 'M1'
-                ? 'bg-campo-bosque text-white shadow-sm'
-                : 'text-campo-muted hover:text-campo-texto hover:bg-campo-blanco'
-                }`}
-            >
-              <Shield className="w-4 h-4 text-campo-verde" />
-              <span>M1: Seguridad & RLS (6)</span>
-            </button>
-          )}
-
-          {isModuleEnabled('M2') && (
-            <button
-              onClick={() => setModuloActivo('M2')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap ${moduloActivo === 'M2'
-                ? 'bg-campo-bosque text-white shadow-sm ring-2 ring-campo-verde/50'
-                : 'text-campo-muted hover:text-campo-texto hover:bg-campo-blanco'
-                }`}
-            >
-              <Tractor className="w-4 h-4 text-campo-verde" />
-              <span>M2: Gestión Agrícola & Lotes (8)</span>
-            </button>
-          )}
-
-          {isModuleEnabled('M3') && (
-            <button
-              onClick={() => setModuloActivo('M3')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap ${moduloActivo === 'M3'
-                ? 'bg-campo-bosque text-white shadow-sm ring-2 ring-campo-verde/50'
-                : 'text-campo-muted hover:text-campo-texto hover:bg-campo-blanco'
-                }`}
-            >
-              <Beef className="w-4 h-4 text-campo-verde" />
-              <span>M3: Ganadería & RFID (9)</span>
-            </button>
-          )}
-
-          {isModuleEnabled('M4') && (
-            <button
-              onClick={() => setModuloActivo('M4')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap ${moduloActivo === 'M4'
-                ? 'bg-campo-bosque text-white shadow-sm ring-2 ring-campo-verde/50'
-                : 'text-campo-muted hover:text-campo-texto hover:bg-campo-blanco'
-                }`}
-            >
-              <Warehouse className="w-4 h-4 text-campo-verde" />
-              <span>M4: Stock & Galpón (7)</span>
-            </button>
-          )}
-
-          {isModuleEnabled('M5') && (
-            <button
-              onClick={() => setModuloActivo('M5')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap ${moduloActivo === 'M5'
-                ? 'bg-campo-bosque text-white shadow-sm ring-2 ring-campo-verde/50'
-                : 'text-campo-muted hover:text-campo-texto hover:bg-campo-blanco'
-                }`}
-            >
-              <Landmark className="w-4 h-4 text-campo-verde" />
-              <span>M5: Finanzas & OCR (8)</span>
-              <span className="px-1.5 py-0.2 text-[10px] bg-campo-verde text-white rounded font-bold">Nuevo</span>
-            </button>
-          )}
-
-          <button
-            onClick={() => setShowWizard(true)}
-            className="px-3 py-1.5 rounded-xl text-xs font-semibold text-campo-oliva hover:text-campo-bosque bg-campo-card border border-campo-borde hover:bg-campo-arena transition-colors ml-auto flex items-center gap-1.5 whitespace-nowrap"
-          >
-            <Sparkles className="w-3.5 h-3.5 text-campo-verde" />
-            <span>"Armá tu campo" (FN-1.6)</span>
-          </button>
-        </div>
+      <main className="flex-1 max-w-[1440px] w-full mx-auto p-4 lg:p-6 pb-28 space-y-6">
 
         {/* ================================================================== */}
         {/* VISTAS DEL MÓDULO 5: FINANZAS BIMONETARIAS & OCR (8 FUNCIONES)     */}
@@ -270,40 +216,36 @@ function DashboardView() {
         {/* VISTAS DEL MÓDULO 3: GANADERÍA & RFID (9 FUNCIONALIDADES)          */}
         {/* ================================================================== */}
         {isModuleEnabled('M3') && moduloActivo === 'M3' && (
-          <ModuloGanaderoHub canViewFinancials={puedeVerPrecios} />
+          <ModuloGanaderoHub
+            canViewFinancials={puedeVerPrecios}
+            requestedTab={navRequest.mod === 'M3' ? navRequest.tab : undefined}
+            requestedTabSeq={navRequest.mod === 'M3' ? navRequest.seq : 0}
+          />
         )}
 
         {/* ================================================================== */}
         {/* VISTAS DEL MÓDULO 2: GESTIÓN AGRÍCOLA (8 FUNCIONES COMPLETAS)      */}
         {/* ================================================================== */}
-        {isModuleEnabled('M2') && moduloActivo === 'M2' && <ModuloAgricolaHub />}
+        {isModuleEnabled('M2') && moduloActivo === 'M2' && (
+          <ModuloAgricolaHub
+            requestedTab={navRequest.mod === 'M2' ? navRequest.tab : undefined}
+            requestedTabSeq={navRequest.mod === 'M2' ? navRequest.seq : 0}
+          />
+        )}
 
         {/* ================================================================== */}
         {/* VISTAS DEL MÓDULO 1: SEGURIDAD & RLS                               */}
         {/* ================================================================== */}
         {isModuleEnabled('M1') && moduloActivo === 'M1' && (
-          <div className="space-y-6">
-            {/* Banner del Establecimiento M1 */}
-            <div className="bg-campo-card p-6 rounded-2xl border border-campo-borde shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="font-mono text-xs font-bold text-campo-oliva uppercase tracking-wider">
-                    M1: Núcleo del Sistema & Seguridad
-                  </span>
-                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-campo-arena text-campo-bosque border border-campo-borde font-semibold">
-                    Aislamiento RLS Activo
-                  </span>
-                </div>
-                <h1 className="text-xl sm:text-2xl font-extrabold text-campo-texto tracking-tight">
-                  Consola de Administración y Seguridad
-                </h1>
-                <p className="text-xs sm:text-sm text-campo-muted max-w-3xl leading-relaxed">
-                  Gestión de colaboradores, roles dinámicos, permisos con privacidad estricta y bitácora de auditoría inmutable de {tenant.nombreFantasia}.
-                </p>
-              </div>
-
-              {/* Quick Stats del Tenant */}
-              <div className="flex items-center gap-3 self-start sm:self-auto text-xs font-mono bg-campo-arena p-3 rounded-xl border border-campo-borde">
+          <ModuleHeaderNav
+            icon={Shield}
+            title="Administración & Seguridad"
+            statusBadge="Aislamiento RLS Activo"
+            subtitle={`Gestión de colaboradores, roles dinámicos, privacidad de costos y auditoría inmutable de ${tenant.nombreFantasia}.`}
+            activeTab={activeTab}
+            onTabChange={(id) => setActiveTab(id as typeof activeTab)}
+            rightSlot={
+              <div className="flex items-center gap-3 text-xs font-mono bg-campo-arena/70 px-3 py-2 rounded-xl border border-campo-borde">
                 <div>
                   <span className="text-campo-muted block text-[10px] uppercase font-semibold">Superficie</span>
                   <span className="text-campo-texto font-bold text-sm">{tenant.hectareasTotales || 1250} ha</span>
@@ -313,81 +255,59 @@ function DashboardView() {
                   <span className="text-campo-oliva font-bold text-sm capitalize">{tenant.perfilProductivo || 'Mixto'}</span>
                 </div>
               </div>
-            </div>
-
-            {/* Pestañas de Navegación Oficiales del Módulo 1 */}
-            <div className="flex items-center gap-2 border-b border-campo-borde pb-2 overflow-x-auto">
-              <button
-                onClick={() => setActiveTab('colaboradores')}
-                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap ${activeTab === 'colaboradores'
-                  ? 'bg-campo-verde text-white shadow-sm'
-                  : 'bg-campo-card text-campo-muted hover:text-campo-texto border border-campo-borde'
-                  }`}
-              >
-                <Users className="w-4 h-4" />
-                <span>Colaboradores (FN-1.2)</span>
-              </button>
-
-              <button
-                onClick={() => setActiveTab('roles')}
-                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap ${activeTab === 'roles'
-                  ? 'bg-campo-verde text-white shadow-sm'
-                  : 'bg-campo-card text-campo-muted hover:text-campo-texto border border-campo-borde'
-                  }`}
-              >
-                <ShieldCheck className="w-4 h-4" />
-                <span>Roles y Permisos (FN-1.2 & FN-1.3)</span>
-              </button>
-
-              <button
-                onClick={() => setActiveTab('auditoria')}
-                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap ${activeTab === 'auditoria'
-                  ? 'bg-campo-verde text-white shadow-sm'
-                  : 'bg-campo-card text-campo-muted hover:text-campo-texto border border-campo-borde'
-                  }`}
-              >
-                <FileText className="w-4 h-4" />
-                <span>Bitácora de Auditoría (FN-1.4)</span>
-              </button>
-
-              <button
-                onClick={() => setActiveTab('respaldo')}
-                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap ${activeTab === 'respaldo'
-                  ? 'bg-campo-verde text-white shadow-sm'
-                  : 'bg-campo-card text-campo-muted hover:text-campo-texto border border-campo-borde'
-                  }`}
-              >
-                <Download className="w-4 h-4" />
-                <span>Respaldo en 1 Clic (FN-1.5)</span>
-              </button>
-
-              <button
-                onClick={() => setActiveTab('parametros_agricolas')}
-                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap ${activeTab === 'parametros_agricolas'
-                  ? 'bg-campo-verde text-white shadow-sm'
-                  : 'bg-campo-card text-campo-muted hover:text-campo-texto border border-campo-borde'
-                  }`}
-              >
-                <Sprout className="w-4 h-4" />
-                <span>Cultivos & Campañas</span>
-              </button>
-            </div>
-
-            {/* Vistas Módulo 1 */}
+            }
+            groups={[
+              {
+                id: 'equipo',
+                label: 'Equipo',
+                tabs: [
+                  { id: 'colaboradores', label: 'Colaboradores', icon: Users },
+                  { id: 'roles', label: 'Roles y Permisos', icon: ShieldCheck },
+                ],
+              },
+              {
+                id: 'gobierno',
+                label: 'Gobierno',
+                tabs: [
+                  { id: 'auditoria', label: 'Auditoría', icon: FileText },
+                  { id: 'respaldo', label: 'Respaldo', icon: Download },
+                ],
+              },
+              {
+                id: 'parametros',
+                label: 'Parámetros',
+                tabs: [
+                  { id: 'parametros_agricolas', label: 'Cultivos & Campañas', icon: Sprout },
+                ],
+              },
+            ]}
+          >
             {activeTab === 'colaboradores' && <ColaboradoresManager />}
             {activeTab === 'roles' && <RolesManager />}
             {activeTab === 'auditoria' && <AuditLogViewer />}
             {activeTab === 'respaldo' && <ExportBackupButton />}
             {activeTab === 'parametros_agricolas' && <CultivosParamManager />}
-          </div>
+          </ModuleHeaderNav>
         )}
 
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-campo-borde p-4 text-center text-xs text-campo-muted font-mono bg-campo-blanco">
+      <footer className="border-t border-campo-borde p-4 pb-24 text-center text-xs text-campo-muted font-mono bg-campo-blanco">
         Landa360 &bull; Plataforma Integral de Gestión Agropecuaria &bull; Sistema Oficial
       </footer>
+
+      {/* Isla Flotante Glassmorphic + Bento Launcher 360° */}
+      <FloatingDockNav
+        enabledModules={ENABLED_MODULES}
+        moduloActivo={moduloActivo}
+        activeSubTab={moduloActivo === 'M1' ? activeTab : navRequest.mod === moduloActivo ? navRequest.tab : undefined}
+        onSelectModulo={handleSelectModulo}
+        onOpenWizard={() => setShowWizard(true)}
+        tenantName={tenant.nombreFantasia}
+        bentoOpen={bentoOpen}
+        onToggleBento={setBentoOpen}
+      />
     </div>
   );
 }

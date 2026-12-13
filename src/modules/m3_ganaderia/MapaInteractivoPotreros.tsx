@@ -683,7 +683,7 @@ export const MapaInteractivoPotreros: React.FC<Props> = ({
 
       {/* TOAST FLOTANTE DE ÉXITO CON BOTÓN DESHACER (UNDO) */}
       {toastExito && (
-        <div className="fixed bottom-6 left-1/2 transform -translate-x-1/2 z-50 bg-[#24382C] text-white px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-4 border border-[#83A653] animate-bounce-once">
+        <div className="fixed bottom-24 left-1/2 transform -translate-x-1/2 z-50 bg-[#24382C] text-white px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-4 border border-[#83A653] animate-bounce-once">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="w-5 h-5 text-[#83A653]" />
             <span className="text-xs md:text-sm font-semibold">{toastExito.mensaje}</span>
