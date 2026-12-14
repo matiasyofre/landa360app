@@ -3,6 +3,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useAuth } from '../../context/AuthContext';
 import { agricolaService } from '../../services/agricolaService';
+import { camposService, CampoEstablecimiento } from '../../services/camposService';
 import { Lote, Cultivo, Campana, AptitudLote } from '../../types/agricola';
 import { KmlImporterModal } from './KmlImporterModal';
 import { 
@@ -12,7 +13,8 @@ import {
   Trash2, 
   Edit3, 
   Calendar,
-  ShieldAlert
+  ShieldAlert,
+  Building2
 } from 'lucide-react';
 
 export const LotesCatastroView: React.FC = () => {
@@ -28,6 +30,8 @@ export const LotesCatastroView: React.FC = () => {
   const [lotes, setLotes] = useState<Lote[]>([]);
   const [cultivos, setCultivos] = useState<Cultivo[]>([]);
   const [campanas, setCampanas] = useState<Campana[]>([]);
+  const [campos, setCampos] = useState<CampoEstablecimiento[]>(() => camposService.getCampos(tenantId));
+  const [filtroCampoId, setFiltroCampoId] = useState<string>('todos');
   const [campanaSeleccionadaId, setCampanaSeleccionadaId] = useState<string>('');
   const [capaMapa, setCapaMapa] = useState<'google' | 'esri' | 'osm'>('google');
   const [modalKmlOpen, setModalKmlOpen] = useState(false);
@@ -37,12 +41,14 @@ export const LotesCatastroView: React.FC = () => {
   // Formulario manual
   const [formLote, setFormLote] = useState<{
     nombre: string;
+    campoId: string;
     superficieHa: number;
     cultivoId?: string;
     aptitud: AptitudLote;
     notas: string;
   }>({
     nombre: '',
+    campoId: '',
     superficieHa: 0,
     cultivoId: '',
     aptitud: 'agricola',
@@ -61,6 +67,7 @@ export const LotesCatastroView: React.FC = () => {
 
   const cargarDatos = async () => {
     try {
+      setCampos(camposService.getCampos(tenantId));
       const [cultivosData, campanasData] = await Promise.all([
         agricolaService.obtenerCultivos(tenantId),
         agricolaService.obtenerCampanas(tenantId)
@@ -226,9 +233,12 @@ export const LotesCatastroView: React.FC = () => {
 
     try {
       const cultivo = cultivos.find(c => c.id === formLote.cultivoId);
+      const campoSel = campos.find(c => c.id === formLote.campoId) || campos[0];
       await agricolaService.guardarLote(
         tenantId,
         {
+          campoId: campoSel?.id,
+          campoNombre: campoSel?.nombre,
           campanaId: campanaSeleccionadaId,
           cultivoId: formLote.cultivoId || undefined,
           cultivoNombre: cultivo?.nombre,
@@ -261,7 +271,13 @@ export const LotesCatastroView: React.FC = () => {
     }
   };
 
-  const totalHectareas = lotes.reduce((acc, l) => acc + l.superficieHa, 0);
+  const lotesFiltrados = lotes.filter((l) => {
+    if (filtroCampoId === 'todos') return true;
+    const esPrincipal = campos[0]?.id === filtroCampoId;
+    return l.campoId === filtroCampoId || (esPrincipal && !l.campoId);
+  });
+
+  const totalHectareas = lotesFiltrados.reduce((acc, l) => acc + l.superficieHa, 0);
 
   return (
     <div className="space-y-6">
@@ -285,8 +301,22 @@ export const LotesCatastroView: React.FC = () => {
           </p>
         </div>
 
-        {/* Selector de Campaña y Botones de Acción */}
+        {/* Selector de Campo, Campaña y Botones de Acción */}
         <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-2 bg-campo-blanco px-3 py-1.5 rounded-xl border border-campo-borde">
+            <Building2 className="w-4 h-4 text-campo-verde" />
+            <select
+              value={filtroCampoId}
+              onChange={(e) => setFiltroCampoId(e.target.value)}
+              className="bg-transparent text-xs font-bold text-campo-texto focus:outline-none cursor-pointer"
+            >
+              <option value="todos">Todos los campos ({campos.length})</option>
+              {campos.map(c => (
+                <option key={c.id} value={c.id}>{c.nombre}</option>
+              ))}
+            </select>
+          </div>
+
           <div className="flex items-center gap-2 bg-campo-blanco px-3 py-1.5 rounded-xl border border-campo-borde">
             <Calendar className="w-4 h-4 text-campo-oliva" />
             <select
@@ -318,6 +348,7 @@ export const LotesCatastroView: React.FC = () => {
                   setLoteEnEdicion(null);
                   setFormLote({
                     nombre: '',
+                    campoId: filtroCampoId !== 'todos' ? filtroCampoId : (campos[0]?.id || ''),
                     superficieHa: 0,
                     cultivoId: cultivos[0]?.id || '',
                     aptitud: 'agricola',
@@ -423,16 +454,17 @@ export const LotesCatastroView: React.FC = () => {
           <div className="bg-campo-card border border-campo-borde rounded-2xl p-4 shadow-sm flex-1 flex flex-col min-h-[440px]">
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-xs font-bold uppercase tracking-wider text-campo-texto">
-                Lotes Registrados ({lotes.length})
+                Lotes Registrados ({lotesFiltrados.length})
               </h3>
               <span className="text-[11px] text-campo-muted">Clic para centrar en mapa</span>
             </div>
 
             <div className="space-y-2.5 overflow-y-auto max-h-[400px] pr-1 flex-1">
-              {lotes.map((lote) => {
+              {lotesFiltrados.map((lote) => {
                 const cultivoMatch = cultivos.find(c => c.id === lote.cultivoId);
                 const cultivoLabel = lote.cultivoNombre || cultivoMatch?.nombre || 'Barbecho';
                 const cultivoColor = lote.colorHex || lote.cultivoColor || cultivoMatch?.colorHex || '#83A653';
+                const campoLabel = lote.campoNombre || campos.find(c => c.id === lote.campoId)?.nombre || campos[0]?.nombre;
                 return (
                 <div
                   key={lote.id}
@@ -447,8 +479,13 @@ export const LotesCatastroView: React.FC = () => {
                         title={`Cultivo: ${cultivoLabel}`}
                       />
                       <div>
-                        <h4 className="text-xs font-bold text-campo-texto group-hover:text-campo-bosque">
-                          {lote.nombre}
+                        <h4 className="text-xs font-bold text-campo-texto group-hover:text-campo-bosque flex items-center gap-1.5 flex-wrap">
+                          <span>{lote.nombre}</span>
+                          {campoLabel && campos.length > 1 && (
+                            <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-campo-arena text-campo-bosque border border-campo-borde">
+                              {campoLabel}
+                            </span>
+                          )}
                         </h4>
                         <div className="flex items-center gap-2 text-[10px] text-campo-muted mt-0.5">
                           <span className="font-semibold text-campo-oliva">
@@ -473,6 +510,7 @@ export const LotesCatastroView: React.FC = () => {
                               setLoteEnEdicion(lote);
                               setFormLote({
                                 nombre: lote.nombre,
+                                campoId: lote.campoId || campos[0]?.id || '',
                                 superficieHa: lote.superficieHa,
                                 cultivoId: lote.cultivoId || '',
                                 aptitud: lote.aptitud,
@@ -535,6 +573,12 @@ export const LotesCatastroView: React.FC = () => {
         onSuccess={() => cambiarCampana(campanaSeleccionadaId)}
         tenantId={tenantId}
         campanaActivaId={campanaSeleccionadaId}
+        campoId={filtroCampoId !== 'todos' ? filtroCampoId : campos[0]?.id}
+        campoNombre={
+          filtroCampoId !== 'todos'
+            ? campos.find(c => c.id === filtroCampoId)?.nombre
+            : campos[0]?.nombre
+        }
         cultivos={cultivos}
       />
 
@@ -552,6 +596,19 @@ export const LotesCatastroView: React.FC = () => {
             </div>
 
             <form onSubmit={handleGuardarLoteManual} className="p-5 space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-campo-texto mb-1">Campo / Establecimiento *</label>
+                <select
+                  value={formLote.campoId}
+                  onChange={(e) => setFormLote({ ...formLote, campoId: e.target.value })}
+                  className="w-full px-3 py-2 text-xs bg-campo-blanco border border-campo-borde rounded-lg text-campo-texto focus:outline-none focus:border-campo-verde font-semibold"
+                >
+                  {campos.map(c => (
+                    <option key={c.id} value={c.id}>{c.nombre}</option>
+                  ))}
+                </select>
+              </div>
+
               <div>
                 <label className="block text-xs font-semibold text-campo-texto mb-1">Nombre del Lote *</label>
                 <input

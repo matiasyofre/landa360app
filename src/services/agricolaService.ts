@@ -753,7 +753,13 @@ export const agricolaService = {
   async cerrarLaborOT(
     tenantId: string, 
     otId: string, 
-    cierre: { superficieRealHa: number; fechaCierre: string; insumosConsumidos?: { id?: string; productoNombre: string; cantidadReal: number }[] }
+    cierre: {
+      superficieRealHa: number;
+      fechaCierre: string;
+      observacionesAplicador?: string;
+      lotesReales?: { loteId: string; superficieRealHa: number }[];
+      insumosConsumidos?: { id?: string; productoNombre: string; cantidadReal: number }[];
+    }
   ): Promise<boolean> {
     try {
       await supabase
@@ -785,11 +791,19 @@ export const agricolaService = {
     const otObjetivo = actuales.find(o => o.id === otId);
     const actualizadas = actuales.map(o => {
       if (o.id === otId) {
+        const lotesActualizados = cierre.lotesReales
+          ? o.lotes.map(l => {
+              const match = cierre.lotesReales?.find(r => r.loteId === l.loteId);
+              return match ? { ...l, superficieRealHa: match.superficieRealHa } : l;
+            })
+          : o.lotes;
         return {
           ...o,
           estado: 'completada' as const,
           superficieRealHa: cierre.superficieRealHa,
-          fechaCierre: cierre.fechaCierre
+          fechaCierre: cierre.fechaCierre,
+          observacionesAplicador: cierre.observacionesAplicador || o.observacionesAplicador,
+          lotes: lotesActualizados,
         };
       }
       return o;
