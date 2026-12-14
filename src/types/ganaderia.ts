@@ -39,6 +39,8 @@ export interface Rodeo {
 export interface PotreroGanadero {
   id: string;
   tenant_id: string;
+  campo_id?: string;
+  campo_nombre?: string;
   nombre: string;
   superficie_ha: number;
   recurso_forrajero: string;

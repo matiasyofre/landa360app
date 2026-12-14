@@ -42,6 +42,8 @@ export interface Cultivo {
 export interface Lote {
   id: string;
   tenantId: string;
+  campoId?: string;
+  campoNombre?: string;
   campanaId?: string;
   cultivoId?: string;
   nombre: string;
@@ -64,8 +66,9 @@ export interface OTInsumo {
   id?: string;
   productoNombre: string;
   dosisHa: number;
-  unidad: string; // lt/ha, kg/ha, bolsas/ha
+  unidad: string; // lt/ha, cc/ha, kg/ha, grs/ha, bolsas/ha
   cantidadTotalCalculada: number;
+  unidadTotal?: string; // litros, kg, grs, bolsas
   cantidadRealConsumida?: number;
   costoUnitarioUsd?: number;
 }
@@ -73,16 +76,25 @@ export interface OTInsumo {
 export interface OTLote {
   loteId: string;
   loteNombre?: string;
+  campoId?: string;
+  campoNombre?: string;
   superficieHa: number;
+  superficieRealHa?: number;
   porcentajeProrrateo: number; // 0-100%
   costoAsignadoUsd?: number;
+  indicacionesTecnicas?: string;
+  insumos?: OTInsumo[];
 }
 
 export interface OrdenTrabajo {
   id: string;
   tenantId: string;
+  campoId?: string;
+  campoNombre?: string;
   campanaId?: string;
+  campanaNombre?: string;
   numeroOt: string;
+  titulo?: string;
   tipoLabor: TipoLabor;
   contratista: string;
   maquinaria?: string;
@@ -94,6 +106,7 @@ export interface OrdenTrabajo {
   costoTotalEstimadoUsd?: number;  // Sensible de precio
   superficieRealHa?: number;
   observaciones?: string;
+  observacionesAplicador?: string;
   createdAt?: string;
   // Relaciones
   lotes: OTLote[];

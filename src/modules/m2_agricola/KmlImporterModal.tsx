@@ -13,6 +13,8 @@ import {
 interface Props {
   tenantId: string;
   campanaActivaId?: string;
+  campoId?: string;
+  campoNombre?: string;
   cultivos: Cultivo[];
   isOpen: boolean;
   onClose: () => void;
@@ -31,6 +33,8 @@ interface LoteDetectado {
 export const KmlImporterModal: React.FC<Props> = ({
   tenantId,
   campanaActivaId,
+  campoId,
+  campoNombre,
   cultivos,
   isOpen,
   onClose,
@@ -102,6 +106,8 @@ export const KmlImporterModal: React.FC<Props> = ({
       const lotesParaGuardar = lotes.map(l => {
         const cultivo = cultivos.find(c => c.id === l.cultivoId);
         return {
+          campoId,
+          campoNombre,
           campanaId: campanaActivaId,
           cultivoId: l.cultivoId,
           nombre: l.nombre,
