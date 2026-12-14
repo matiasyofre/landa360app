@@ -18,7 +18,17 @@ const KEYS = {
   tiposAmenaza: 'landa360_param_tipos_amenaza',
   motivosMovimiento: 'landa360_param_motivos_movimiento',
   rubrosCosto: 'landa360_param_rubros_costo',
+  finalidadesRodeo: 'landa360_param_finalidades_rodeo',
 };
+
+export const DEFAULT_FINALIDADES_RODEO: ParametroItem[] = [
+  { id: 'cria', nombre: 'Cría', codigo: 'Cría' },
+  { id: 'recria', nombre: 'Recría', codigo: 'Recría' },
+  { id: 'invernada', nombre: 'Invernada / Engorde', codigo: 'Invernada / Engorde' },
+  { id: 'feedlot', nombre: 'Feedlot', codigo: 'Feedlot' },
+  { id: 'cabana', nombre: 'Cabaña', codigo: 'Cabaña' },
+  { id: 'tambo', nombre: 'Tambo', codigo: 'Tambo' },
+];
 
 export const DEFAULT_TIPOS_LABOR: ParametroItem[] = [
   { id: 'pulverizacion', nombre: 'Pulverización Terrestre', codigo: 'pulverizacion' },
@@ -121,5 +131,18 @@ export const parametrosService = {
   deleteRubroCosto: (id: string): ParametroItem[] => {
     const updated = parametrosService.getRubrosCosto().filter((x) => x.id !== id);
     return saveList(KEYS.rubrosCosto, updated);
+  },
+
+  // --- FINALIDADES DE RODEO (M3) ---
+  getFinalidadesRodeo: (): ParametroItem[] => readList(KEYS.finalidadesRodeo, DEFAULT_FINALIDADES_RODEO),
+  saveFinalidadRodeo: (item: ParametroItem): ParametroItem[] => {
+    const list = parametrosService.getFinalidadesRodeo();
+    const idx = list.findIndex((x) => x.id === item.id);
+    const updated = idx >= 0 ? list.map((x) => (x.id === item.id ? item : x)) : [...list, item];
+    return saveList(KEYS.finalidadesRodeo, updated);
+  },
+  deleteFinalidadRodeo: (id: string): ParametroItem[] => {
+    const updated = parametrosService.getFinalidadesRodeo().filter((x) => x.id !== id);
+    return saveList(KEYS.finalidadesRodeo, updated);
   },
 };

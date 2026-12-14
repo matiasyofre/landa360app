@@ -185,7 +185,7 @@ function DashboardView() {
       </header>
 
       {/* Main Body */}
-      <main className="flex-1 max-w-[1440px] w-full mx-auto p-4 lg:p-6 pb-28 space-y-6">
+      <main key={tenant.id} className="flex-1 max-w-[1440px] w-full mx-auto p-4 lg:p-6 pb-28 space-y-6">
 
         {/* ================================================================== */}
         {/* VISTAS DEL MÓDULO 5: FINANZAS BIMONETARIAS & OCR (8 FUNCIONES)     */}

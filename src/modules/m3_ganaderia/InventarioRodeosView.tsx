@@ -340,7 +340,7 @@ export const InventarioRodeosView: React.FC<Props> = ({ onSelectAnimal, onRefres
           <h3 className="font-bold text-sm text-[#24382C]">
             Existencias de Hacienda ({animalesFiltrados.length} animales listados)
           </h3>
-          <span className="text-xs text-[#74796D]">FN-3.1 Control de Rodeos y Trazabilidad</span>
+          <span className="text-xs text-[#74796D]">Control de Rodeos y Trazabilidad</span>
         </div>
 
         <div className="overflow-x-auto">
@@ -366,7 +366,7 @@ export const InventarioRodeosView: React.FC<Props> = ({ onSelectAnimal, onRefres
                     <Users className="w-10 h-10 text-[#B6A77D] mx-auto mb-2 opacity-50" />
                     <p className="font-bold text-sm text-[#24382C]">No hay animales en el inventario</p>
                     <p className="text-xs text-[#74796D] mt-1 max-w-sm mx-auto">
-                      Suba un archivo de bastón Tru-Test en la pestaña <b>"FN-3.4 Bastón RFID"</b> o registre un animal con el botón superior.
+                      Suba un archivo de bastón Tru-Test en la pestaña <b>Bastón RFID</b> o registre un animal con el botón superior.
                     </p>
                   </td>
                 </tr>

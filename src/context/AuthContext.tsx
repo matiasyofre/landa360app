@@ -194,6 +194,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     let cancelled = false;
 
+    const aplicarTenantSincrono = (resolved: TenantRecord) => {
+      // Escribir SINCRÓNICAMENTE en localStorage ANTES de actualizar el estado React,
+      // para que ganaderiaService / agricolaService lean el tenantId real en el primer render post-login.
+      try {
+        localStorage.setItem('landa360_active_tenant', JSON.stringify(resolved));
+      } catch {}
+      setTenantState(resolved);
+    };
+
     async function recuperarTenantExistente() {
       if (!user) return;
       setIsTenantLoading(true);
@@ -207,12 +216,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           const fromDb = await tenantService.obtenerTenant(meta.tenant_id);
           const resolved = fromDb || (meta.tenant_snapshot as TenantRecord | undefined) || null;
           if (!cancelled && resolved) {
-            setTenantState(resolved);
+            aplicarTenantSincrono(resolved);
             setIsTenantLoading(false);
             return;
           }
         } else if (meta?.tenant_snapshot && !cancelled) {
-          setTenantState(meta.tenant_snapshot as TenantRecord);
+          aplicarTenantSincrono(meta.tenant_snapshot as TenantRecord);
           setIsTenantLoading(false);
           return;
         }
@@ -229,7 +238,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (usuarioRow?.tenant_id && isValidUUID(usuarioRow.tenant_id)) {
             const fromDb = await tenantService.obtenerTenant(usuarioRow.tenant_id);
             if (!cancelled && fromDb) {
-              setTenantState(fromDb);
+              aplicarTenantSincrono(fromDb);
               supabase.auth.updateUser({ data: { tenant_id: fromDb.id, tenant_snapshot: fromDb } }).catch(() => {});
               setIsTenantLoading(false);
               return;
@@ -245,7 +254,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           try {
             const parsed = JSON.parse(cachedRaw) as TenantRecord;
             if (!cancelled && parsed?.id) {
-              setTenantState(parsed);
+              aplicarTenantSincrono(parsed);
               supabase.auth.updateUser({ data: { tenant_id: parsed.id, tenant_snapshot: parsed } }).catch(() => {});
               setIsTenantLoading(false);
               return;
@@ -271,7 +280,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             activo: row.activo,
             createdAt: row.created_at,
           };
-          setTenantState(found);
+          aplicarTenantSincrono(found);
           supabase.auth.updateUser({ data: { tenant_id: found.id, tenant_snapshot: found } }).catch(() => {});
         }
       } catch (err) {
@@ -283,7 +292,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (cachedRaw && !cancelled) {
           try {
             const parsed = JSON.parse(cachedRaw) as TenantRecord;
-            if (parsed?.id) setTenantState(parsed);
+            if (parsed?.id) aplicarTenantSincrono(parsed);
           } catch {}
         }
       } finally {

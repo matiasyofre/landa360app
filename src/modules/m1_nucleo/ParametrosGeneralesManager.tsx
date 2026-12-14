@@ -20,6 +20,7 @@ import {
   Check,
   X,
   Sliders,
+  Tag,
 } from 'lucide-react';
 
 interface ListEditorProps {
@@ -175,7 +176,7 @@ const ParametroListEditor: React.FC<ListEditorProps> = ({
 
 export const ParametrosGeneralesManager: React.FC = () => {
   const [seccion, setSeccion] = useState<
-    'ganaderia_catalogos' | 'tipos_labor' | 'tipos_amenaza' | 'motivos_movimiento' | 'rubros_costo'
+    'ganaderia_catalogos' | 'finalidades_rodeo' | 'motivos_movimiento' | 'rubros_costo' | 'tipos_labor' | 'tipos_amenaza'
   >('ganaderia_catalogos');
 
   const [tiposLabor, setTiposLabor] = useState<ParametroItem[]>(() => parametrosService.getTiposLabor());
@@ -184,6 +185,9 @@ export const ParametrosGeneralesManager: React.FC = () => {
     parametrosService.getMotivosMovimiento()
   );
   const [rubrosCosto, setRubrosCosto] = useState<ParametroItem[]>(() => parametrosService.getRubrosCosto());
+  const [finalidadesRodeo, setFinalidadesRodeo] = useState<ParametroItem[]>(() =>
+    parametrosService.getFinalidadesRodeo()
+  );
 
   const tabs: {
     id: typeof seccion;
@@ -191,6 +195,7 @@ export const ParametrosGeneralesManager: React.FC = () => {
     icon: React.ComponentType<{ className?: string }>;
   }[] = [
     { id: 'ganaderia_catalogos', label: 'Categorías, Rodeos & Potreros', icon: Beef },
+    { id: 'finalidades_rodeo', label: 'Finalidades de Rodeo', icon: Tag },
     { id: 'motivos_movimiento', label: 'Motivos de Movimiento', icon: ArrowRightLeft },
     { id: 'rubros_costo', label: 'Rubros de Costo', icon: DollarSign },
     { id: 'tipos_labor', label: 'Tipos de Labor', icon: Tractor },
@@ -236,6 +241,17 @@ export const ParametrosGeneralesManager: React.FC = () => {
       </div>
 
       {seccion === 'ganaderia_catalogos' && <GanaderiaParamManager />}
+
+      {seccion === 'finalidades_rodeo' && (
+        <ParametroListEditor
+          titulo="Finalidades de Rodeo"
+          descripcion="Configurá las opciones de finalidad disponibles al crear o editar un Rodeo (ej. Cría, Recría, Invernada, Feedlot, Tambo)."
+          placeholder="Ej. Ciclo Completo, Recría Pastoril, Exportación..."
+          items={finalidadesRodeo}
+          onSave={(item) => setFinalidadesRodeo(parametrosService.saveFinalidadRodeo(item))}
+          onDelete={(id) => setFinalidadesRodeo(parametrosService.deleteFinalidadRodeo(id))}
+        />
+      )}
 
       {seccion === 'tipos_labor' && (
         <ParametroListEditor
