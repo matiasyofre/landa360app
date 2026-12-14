@@ -18,7 +18,11 @@ import {
   Check
 } from 'lucide-react';
 
-export function RolesManager() {
+interface RolesManagerProps {
+  enabledModules?: string[];
+}
+
+export function RolesManager({ enabledModules }: RolesManagerProps) {
   const { 
     roles, 
     rolActivo, 
@@ -27,15 +31,8 @@ export function RolesManager() {
     actualizarFuncionesRol
   } = useAuth();
 
-  const [selectedModule, setSelectedModule] = useState<ModuloId>('M1');
-  const [modalNuevoRol, setModalNuevoRol] = useState<boolean>(false);
-  const [nuevoNombre, setNuevoNombre] = useState<string>('');
-  const [nuevaDesc, setNuevaDesc] = useState<string>('');
-  const [isSaving, setIsSaving] = useState<boolean>(false);
-  const [mensajeGuardado, setMensajeGuardado] = useState<string | null>(null);
-
-  const modulos: { id: ModuloId; nombre: string; icon: typeof ShieldCheck }[] = [
-    { id: 'M1', nombre: 'M1: Núcleo y Seguridad', icon: ShieldCheck },
+  const todosLosModulos: { id: ModuloId; nombre: string; icon: typeof ShieldCheck }[] = [
+    { id: 'M1', nombre: 'M1: Configuración', icon: ShieldCheck },
     { id: 'M2', nombre: 'M2: Agrícola y KML', icon: MapPin },
     { id: 'M3', nombre: 'M3: Ganadería RFID', icon: Layers },
     { id: 'M4', nombre: 'M4: Stock e Insumos', icon: FileSpreadsheet },
@@ -43,6 +40,17 @@ export function RolesManager() {
     { id: 'M6', nombre: 'M6: Clima y Maquinaria', icon: Wifi },
     { id: 'M7', nombre: 'M7: Dashboard Central', icon: Database },
   ];
+
+  const modulos = enabledModules && enabledModules.length > 0
+    ? todosLosModulos.filter((m) => enabledModules.includes(m.id))
+    : todosLosModulos;
+
+  const [selectedModule, setSelectedModule] = useState<ModuloId>(modulos[0]?.id || 'M1');
+  const [modalNuevoRol, setModalNuevoRol] = useState<boolean>(false);
+  const [nuevoNombre, setNuevoNombre] = useState<string>('');
+  const [nuevaDesc, setNuevaDesc] = useState<string>('');
+  const [isSaving, setIsSaving] = useState<boolean>(false);
+  const [mensajeGuardado, setMensajeGuardado] = useState<string | null>(null);
 
   const funcionesDelModulo = CATALOGO_FUNCIONES.filter((f) => f.modulo === selectedModule);
 

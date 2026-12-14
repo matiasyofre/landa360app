@@ -190,13 +190,7 @@ export function ExportBackupButton() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-campo-borde pb-4">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-campo-arena text-campo-bosque border border-campo-borde">
-              FN-1.5 &bull; Soberanía Total de Datos
-            </span>
-            <span className="text-xs text-campo-muted">Resguardo Patrimonial</span>
-          </div>
-          <h3 className="text-lg font-bold text-campo-texto mt-1">
+          <h3 className="text-lg font-bold text-campo-texto">
             Respaldo Integral y Exportación en 1 Clic
           </h3>
           <p className="text-xs text-campo-muted">

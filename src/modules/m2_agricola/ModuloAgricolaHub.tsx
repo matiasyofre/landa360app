@@ -4,16 +4,14 @@ import { LotesCatastroView } from './LotesCatastroView';
 import { OrdenesTrabajoManager } from './OrdenesTrabajoManager';
 import { MonitoreoPlagasView } from './MonitoreoPlagasView';
 import { MargenBrutoTablero } from './MargenBrutoTablero';
-import { CultivosParamManager } from './CultivosParamManager';
 import {
   Map,
   Tractor,
   Bug,
   TrendingUp,
-  Sprout,
 } from 'lucide-react';
 
-type TabM2 = 'catastro' | 'ots' | 'plagas' | 'margen' | 'cultivos';
+type TabM2 = 'catastro' | 'ots' | 'plagas' | 'margen';
 
 interface Props {
   requestedTab?: string;
@@ -24,7 +22,7 @@ export const ModuloAgricolaHub: React.FC<Props> = ({ requestedTab, requestedTabS
   const [subTab, setSubTab] = useState<TabM2>('catastro');
 
   useEffect(() => {
-    if (requestedTab && ['catastro', 'ots', 'plagas', 'margen', 'cultivos'].includes(requestedTab)) {
+    if (requestedTab && ['catastro', 'ots', 'plagas', 'margen'].includes(requestedTab)) {
       setSubTab(requestedTab as TabM2);
     }
   }, [requestedTab, requestedTabSeq]);
@@ -54,20 +52,12 @@ export const ModuloAgricolaHub: React.FC<Props> = ({ requestedTab, requestedTabS
               { id: 'margen', label: 'Margen Bruto', icon: TrendingUp },
             ],
           },
-          {
-            id: 'catalogo',
-            label: 'Parámetros',
-            tabs: [
-              { id: 'cultivos', label: 'Cultivos & Campañas', icon: Sprout },
-            ],
-          },
         ]}
       >
         {subTab === 'catastro' && <LotesCatastroView />}
         {subTab === 'ots' && <OrdenesTrabajoManager />}
         {subTab === 'plagas' && <MonitoreoPlagasView />}
         {subTab === 'margen' && <MargenBrutoTablero />}
-        {subTab === 'cultivos' && <CultivosParamManager />}
       </ModuleHeaderNav>
     </div>
   );

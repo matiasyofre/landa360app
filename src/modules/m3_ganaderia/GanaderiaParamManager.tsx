@@ -3,8 +3,9 @@
 // Configuración dinámica sin hardcoding (Categorías, Factores EV, Rodeos, Fármacos)
 // ==============================================================================
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { ganaderiaService } from '../../services/ganaderiaService';
+import { parametrosService } from '../../services/parametrosService';
 import { CategoriaGanadera, Rodeo, FarmacoVeterinario, PotreroGanadero } from '../../types/ganaderia';
 import { Settings, Plus, Edit2, Trash2, ShieldCheck, HeartPulse, Layers, Compass, Sparkles, MapPin } from 'lucide-react';
 
@@ -18,6 +19,14 @@ export const GanaderiaParamManager: React.FC<Props> = ({ onDataChanged }) => {
   const [rodeos, setRodeos] = useState<Rodeo[]>(ganaderiaService.getRodeos());
   const [potreros, setPotreros] = useState<PotreroGanadero[]>(ganaderiaService.getPotreros());
   const [farmacos, setFarmacos] = useState<FarmacoVeterinario[]>(ganaderiaService.getFarmacos());
+  const finalidadesDisponibles = parametrosService.getFinalidadesRodeo();
+
+  useEffect(() => {
+    setCategorias(ganaderiaService.getCategorias());
+    setRodeos(ganaderiaService.getRodeos());
+    setPotreros(ganaderiaService.getPotreros());
+    setFarmacos(ganaderiaService.getFarmacos());
+  }, []);
 
   // Form states
   const [modalCat, setModalCat] = useState<boolean>(false);
@@ -759,16 +768,15 @@ export const GanaderiaParamManager: React.FC<Props> = ({ onDataChanged }) => {
                 <div>
                   <label className="block font-semibold text-[#343B2D] mb-1">Finalidad</label>
                   <select
-                    value={editRodeo.finalidad || 'Cría'}
+                    value={editRodeo.finalidad || finalidadesDisponibles[0]?.nombre || 'Cría'}
                     onChange={e => setEditRodeo({ ...editRodeo, finalidad: e.target.value as any })}
                     className="w-full px-3 py-2 border border-[#DDDCD1] rounded-lg focus:outline-none focus:border-[#83A653]"
                   >
-                    <option value="Cría">Cría</option>
-                    <option value="Recría">Recría</option>
-                    <option value="Invernada / Engorde">Invernada / Engorde</option>
-                    <option value="Feedlot">Feedlot</option>
-                    <option value="Cabaña">Cabaña</option>
-                    <option value="Tambo">Tambo</option>
+                    {finalidadesDisponibles.map((f) => (
+                      <option key={f.id} value={f.nombre}>
+                        {f.nombre}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div>

@@ -53,7 +53,7 @@ export const PesadasGdpView: React.FC = () => {
             <h3 className="text-lg font-bold text-[#24382C]">Control de Pesadas & Ganancia Diaria de Peso (GDP)</h3>
           </div>
           <p className="text-xs text-[#74796D] mt-0.5">
-            Cálculo algorítmico continuo de GDP (kg/día) para evaluación nutricional y eficiencia de conversión (FN-3.6).
+            Cálculo algorítmico continuo de GDP (kg/día) para evaluación nutricional y eficiencia de conversión.
           </p>
         </div>
 
@@ -103,7 +103,7 @@ export const PesadasGdpView: React.FC = () => {
       <div className="bg-[#FFFFFF] rounded-2xl border border-[#DDDCD1] shadow-sm overflow-hidden">
         <div className="px-5 py-4 border-b border-[#DDDCD1] flex justify-between items-center bg-[#F7F7F2]/60">
           <h4 className="font-bold text-sm text-[#24382C]">Registro Histórico de Pesadas</h4>
-          <span className="text-xs text-[#74796D]">FN-3.6 Balanza y Nutrición</span>
+          <span className="text-xs text-[#74796D]">Balanza y Nutrición</span>
         </div>
 
         <div className="overflow-x-auto">

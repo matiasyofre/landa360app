@@ -14,8 +14,7 @@ import {
   Trees,
   GripVertical,
   X,
-  Sparkles,
-  Info
+  Sparkles
 } from 'lucide-react';
 
 interface Props {
@@ -52,8 +51,8 @@ export const MapaInteractivoPotreros: React.FC<Props> = ({
   const [draggedRodeo, setDraggedRodeo] = useState<RodeoEnPotrero | null>(null);
   const [potreroDestinoHover, setPotreroDestinoHover] = useState<string | null>(null);
 
-  // Motivo rápido del movimiento
-  const [motivoMovimiento, setMotivoMovimiento] = useState<string>('Rotación de pasturas');
+  // Motivo por defecto del movimiento táctil
+  const motivoMovimiento = 'Rotación de pasturas / Descanso';
 
   const UNDO_STORAGE_KEY = 'landa360_m3_last_undo';
 
@@ -634,52 +633,6 @@ export const MapaInteractivoPotreros: React.FC<Props> = ({
           })}
         </div>
       )}
-
-      {/* BARRA INFORMATIVA INTERACTIVA & SELECTOR DE MOTIVO (COMO EN EL VIDEO) */}
-      <div className="p-4 rounded-2xl bg-[#F7F7F2] border border-[#DDDCD1] mt-4 flex flex-col md:flex-row items-center justify-between gap-3">
-        <div className="flex items-center gap-2 text-xs">
-          <Info className="w-4 h-4 text-[#83A653] flex-shrink-0" />
-          {rodeoSeleccionado ? (
-            <div className="flex items-center gap-2">
-              <span className="font-bold text-[#24382C]">
-                Moviendo "{rodeoSeleccionado.nombre}":
-              </span>
-              <span className="text-[#536747] font-medium">
-                Ahora tocá el potrero destino a donde lo llevás.
-              </span>
-              <button
-                onClick={() => setRodeoSeleccionado(null)}
-                className="px-2 py-0.5 rounded-lg bg-[#E9E5D9] hover:bg-[#DDDCD1] text-[#24382C] text-[11px] font-bold flex items-center gap-1 ml-1"
-              >
-                <X className="w-3 h-3" />
-                Cancelar
-              </button>
-            </div>
-          ) : (
-            <span className="text-[#74796D]">
-              <strong className="text-[#24382C]">Probá vos:</strong> tocá un rodeo y después el potrero (o arrastralo directamente).
-            </span>
-          )}
-        </div>
-
-        {/* SELECTOR RÁPIDO DE MOTIVO */}
-        <div className="flex items-center gap-1.5 text-[11px] overflow-x-auto w-full md:w-auto">
-          <span className="text-[#74796D] text-[10px] uppercase font-bold mr-1">Motivo:</span>
-          {['Rotación de pasturas', 'Sanitario', 'Pesada', 'Encierre'].map(mot => (
-            <button
-              key={mot}
-              onClick={() => setMotivoMovimiento(mot)}
-              className={`px-2.5 py-1 rounded-lg font-semibold transition-all whitespace-nowrap ${
-                motivoMovimiento === mot
-                  ? 'bg-[#24382C] text-white shadow-sm'
-                  : 'bg-white border border-[#DDDCD1] text-[#74796D] hover:bg-[#E9E5D9]'
-              }`}
-            >
-              {mot}
-            </button>
-          ))}
-        </div>
-      </div>
 
       {/* TOAST FLOTANTE DE ÉXITO CON BOTÓN DESHACER (UNDO) */}
       {toastExito && (

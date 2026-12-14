@@ -6,7 +6,6 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  Shield,
   ShieldCheck,
   Tractor,
   Beef,
@@ -44,6 +43,8 @@ import {
   CloudLightning,
   Sun,
   Wrench,
+  Settings,
+  Sliders,
 } from 'lucide-react';
 
 export type NavModuleKey = 'M1' | 'M2' | 'M3' | 'M4' | 'M5' | 'M6';
@@ -67,16 +68,17 @@ export interface NavModuleMeta {
 export const LANDA_MODULES_META: NavModuleMeta[] = [
   {
     key: 'M1',
-    shortLabel: 'Seguridad',
-    title: 'Seguridad & Equipo',
-    subtitle: 'Roles RBAC, colaboradores, auditoría y respaldo 1 clic',
-    icon: Shield,
+    shortLabel: 'Configuración',
+    title: 'Configuración',
+    subtitle: 'Colaboradores, roles, auditoría, respaldo y parámetros generales',
+    icon: Settings,
     subItems: [
       { id: 'colaboradores', label: 'Colaboradores', icon: Users },
       { id: 'roles', label: 'Roles', icon: ShieldCheck },
       { id: 'auditoria', label: 'Auditoría', icon: FileText },
       { id: 'respaldo', label: 'Respaldo', icon: Download },
       { id: 'parametros_agricolas', label: 'Cultivos', icon: Sprout },
+      { id: 'parametros_generales', label: 'Parámetros', icon: Sliders },
     ],
   },
   {
@@ -90,7 +92,6 @@ export const LANDA_MODULES_META: NavModuleMeta[] = [
       { id: 'ots', label: 'Labores & OT', icon: Tractor },
       { id: 'plagas', label: 'Plagas', icon: Bug },
       { id: 'margen', label: 'Margen', icon: TrendingUp },
-      { id: 'cultivos', label: 'Cultivos', icon: Sprout },
     ],
   },
   {

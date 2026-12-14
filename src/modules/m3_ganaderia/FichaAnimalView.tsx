@@ -5,8 +5,8 @@
 
 import React, { useState } from 'react';
 import { ganaderiaService } from '../../services/ganaderiaService';
-import { Animal, PesadaAnimal, EventoSanitario } from '../../types/ganaderia';
-import { Award, ArrowLeft, HeartPulse, Scale } from 'lucide-react';
+import { Animal, PesadaAnimal, EventoSanitario, CategoriaGanadera, Rodeo, PotreroGanadero } from '../../types/ganaderia';
+import { Award, ArrowLeft, HeartPulse, Scale, Edit2, Trash2, X } from 'lucide-react';
 
 interface Props {
   animalInicial?: Animal | null;
@@ -14,10 +14,61 @@ interface Props {
 }
 
 export const FichaAnimalView: React.FC<Props> = ({ animalInicial, onVolver }) => {
-  const [animales] = useState<Animal[]>(ganaderiaService.getAnimales());
+  const [animales, setAnimales] = useState<Animal[]>(ganaderiaService.getAnimales());
   const [animalActivo, setAnimalActivo] = useState<Animal | null>(animalInicial || (animales.length > 0 ? animales[0] : null));
   const [pesadas] = useState<PesadaAnimal[]>(ganaderiaService.getPesadas());
   const [eventosSanitarios] = useState<EventoSanitario[]>(ganaderiaService.getEventosSanitarios());
+  const [categorias] = useState<CategoriaGanadera[]>(ganaderiaService.getCategorias());
+  const [rodeos] = useState<Rodeo[]>(ganaderiaService.getRodeos());
+  const [potreros] = useState<PotreroGanadero[]>(ganaderiaService.getPotreros());
+
+  const [modalEditar, setModalEditar] = useState(false);
+  const [editForm, setEditForm] = useState<Partial<Animal>>({});
+
+  const handleAbrirEditar = () => {
+    if (!animalActivo) return;
+    setEditForm({ ...animalActivo });
+    setModalEditar(true);
+  };
+
+  const handleGuardarEdicion = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!animalActivo || !editForm.caravana_visual?.trim()) return;
+
+    const actualizado: Animal = {
+      ...animalActivo,
+      caravana_visual: editForm.caravana_visual.trim(),
+      caravana_rfid: editForm.caravana_rfid?.trim() || undefined,
+      rp: editForm.rp?.trim() || undefined,
+      categoria_id: editForm.categoria_id || animalActivo.categoria_id,
+      rodeo_id: editForm.rodeo_id || undefined,
+      potrero_id: editForm.potrero_id || undefined,
+      raza: editForm.raza || animalActivo.raza,
+      sexo: (editForm.sexo as Animal['sexo']) || animalActivo.sexo,
+      peso_actual_kg: Number(editForm.peso_actual_kg) || 0,
+      estado: (editForm.estado as Animal['estado']) || animalActivo.estado,
+      origen: (editForm.origen as Animal['origen']) || animalActivo.origen,
+      fecha_nacimiento: editForm.fecha_nacimiento || undefined,
+      madre_caravana: editForm.madre_caravana?.trim() || undefined,
+      padre_caravana: editForm.padre_caravana?.trim() || undefined,
+      notas: editForm.notas?.trim() || undefined,
+    };
+
+    const updatedList = ganaderiaService.saveAnimal(actualizado);
+    setAnimales(updatedList);
+    const refreshed = updatedList.find(a => a.id === actualizado.id) || actualizado;
+    setAnimalActivo(refreshed);
+    setModalEditar(false);
+  };
+
+  const handleEliminarAnimal = () => {
+    if (!animalActivo) return;
+    if (!window.confirm(`¿Eliminar permanentemente la ficha del animal "${animalActivo.caravana_visual}"?`)) return;
+    const updatedList = ganaderiaService.deleteAnimal(animalActivo.id);
+    setAnimales(updatedList);
+    setAnimalActivo(updatedList.length > 0 ? updatedList[0] : null);
+    if (updatedList.length === 0 && onVolver) onVolver();
+  };
 
   if (!animalActivo || animales.length === 0) {
     return (
@@ -62,13 +113,13 @@ export const FichaAnimalView: React.FC<Props> = ({ animalInicial, onVolver }) =>
               <h3 className="text-lg font-bold text-[#24382C]">Ficha Individual & Trazabilidad de Vida</h3>
             </div>
             <p className="text-xs text-[#74796D] mt-0.5">
-              FN-3.7: Hoja de vida completa, genealogía, pesadas históricas y eventos sanitarios.
+              Hoja de vida completa, genealogía, pesadas históricas y eventos sanitarios.
             </p>
           </div>
         </div>
 
-        {/* Selector rápido de animal */}
-        <div className="flex items-center gap-2 w-full md:w-auto">
+        {/* Selector rápido de animal + Editar / Eliminar */}
+        <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
           <span className="text-xs font-semibold text-[#74796D] whitespace-nowrap">Cambiar animal:</span>
           <select
             value={animalActivo.id}
@@ -76,7 +127,7 @@ export const FichaAnimalView: React.FC<Props> = ({ animalInicial, onVolver }) =>
               const a = animales.find(item => item.id === e.target.value);
               if (a) setAnimalActivo(a);
             }}
-            className="text-xs px-3 py-2 border border-[#DDDCD1] rounded-xl font-bold text-[#24382C] focus:outline-none focus:border-[#83A653] w-full md:w-60"
+            className="text-xs px-3 py-2 border border-[#DDDCD1] rounded-xl font-bold text-[#24382C] focus:outline-none focus:border-[#83A653] w-full md:w-56"
           >
             {animales.map(a => (
               <option key={a.id} value={a.id}>
@@ -84,6 +135,22 @@ export const FichaAnimalView: React.FC<Props> = ({ animalInicial, onVolver }) =>
               </option>
             ))}
           </select>
+          <button
+            type="button"
+            onClick={handleAbrirEditar}
+            className="flex items-center gap-1.5 px-3 py-2 bg-[#F7F7F2] hover:bg-[#E9E5D9] text-[#24382C] border border-[#DDDCD1] text-xs font-bold rounded-xl transition-colors"
+          >
+            <Edit2 className="w-3.5 h-3.5 text-[#83A653]" />
+            Editar
+          </button>
+          <button
+            type="button"
+            onClick={handleEliminarAnimal}
+            className="flex items-center gap-1.5 px-3 py-2 bg-[#C65B50]/10 hover:bg-[#C65B50] text-[#C65B50] hover:text-white border border-[#C65B50]/30 text-xs font-bold rounded-xl transition-colors"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+            Eliminar
+          </button>
         </div>
       </div>
 
@@ -279,6 +346,204 @@ export const FichaAnimalView: React.FC<Props> = ({ animalInicial, onVolver }) =>
           )}
         </div>
       </div>
+
+      {/* MODAL EDITAR FICHA ANIMAL */}
+      {modalEditar && (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center z-[100] p-4">
+          <form
+            onSubmit={handleGuardarEdicion}
+            className="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-[#DDDCD1] max-h-[90vh] overflow-y-auto"
+          >
+            <div className="flex items-center justify-between mb-4 pb-3 border-b border-[#DDDCD1]">
+              <h3 className="text-base font-bold text-[#24382C]">Editar Ficha del Animal</h3>
+              <button
+                type="button"
+                onClick={() => setModalEditar(false)}
+                className="p-1 text-[#74796D] hover:text-[#24382C]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block font-semibold text-[#343B2D] mb-1">Caravana Visual *</label>
+                  <input
+                    type="text"
+                    required
+                    value={editForm.caravana_visual || ''}
+                    onChange={e => setEditForm({ ...editForm, caravana_visual: e.target.value })}
+                    className="w-full px-3 py-2 border border-[#DDDCD1] rounded-lg font-mono focus:outline-none focus:border-[#83A653]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-[#343B2D] mb-1">Chip RFID</label>
+                  <input
+                    type="text"
+                    value={editForm.caravana_rfid || ''}
+                    onChange={e => setEditForm({ ...editForm, caravana_rfid: e.target.value })}
+                    className="w-full px-3 py-2 border border-[#DDDCD1] rounded-lg font-mono focus:outline-none focus:border-[#83A653]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-[#343B2D] mb-1">RP (Registro Particular)</label>
+                  <input
+                    type="text"
+                    value={editForm.rp || ''}
+                    onChange={e => setEditForm({ ...editForm, rp: e.target.value })}
+                    className="w-full px-3 py-2 border border-[#DDDCD1] rounded-lg font-mono focus:outline-none focus:border-[#83A653]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block font-semibold text-[#343B2D] mb-1">Categoría</label>
+                  <select
+                    value={editForm.categoria_id || ''}
+                    onChange={e => setEditForm({ ...editForm, categoria_id: e.target.value })}
+                    className="w-full px-3 py-2 border border-[#DDDCD1] rounded-lg focus:outline-none focus:border-[#83A653]"
+                  >
+                    {categorias.map(c => (
+                      <option key={c.id} value={c.id}>{c.nombre} ({c.factor_ev} EV)</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-[#343B2D] mb-1">Rodeo</label>
+                  <select
+                    value={editForm.rodeo_id || ''}
+                    onChange={e => setEditForm({ ...editForm, rodeo_id: e.target.value })}
+                    className="w-full px-3 py-2 border border-[#DDDCD1] rounded-lg focus:outline-none focus:border-[#83A653]"
+                  >
+                    <option value="">Sin rodeo</option>
+                    {rodeos.map(r => (
+                      <option key={r.id} value={r.id}>{r.nombre}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-[#343B2D] mb-1">Potrero</label>
+                  <select
+                    value={editForm.potrero_id || ''}
+                    onChange={e => setEditForm({ ...editForm, potrero_id: e.target.value })}
+                    className="w-full px-3 py-2 border border-[#DDDCD1] rounded-lg focus:outline-none focus:border-[#83A653]"
+                  >
+                    <option value="">Sin potrero</option>
+                    {potreros.map(p => (
+                      <option key={p.id} value={p.id}>{p.nombre}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div>
+                  <label className="block font-semibold text-[#343B2D] mb-1">Raza</label>
+                  <input
+                    type="text"
+                    value={editForm.raza || ''}
+                    onChange={e => setEditForm({ ...editForm, raza: e.target.value })}
+                    className="w-full px-3 py-2 border border-[#DDDCD1] rounded-lg focus:outline-none focus:border-[#83A653]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-[#343B2D] mb-1">Sexo</label>
+                  <select
+                    value={editForm.sexo || 'Hembra'}
+                    onChange={e => setEditForm({ ...editForm, sexo: e.target.value as Animal['sexo'] })}
+                    className="w-full px-3 py-2 border border-[#DDDCD1] rounded-lg focus:outline-none focus:border-[#83A653]"
+                  >
+                    <option value="Hembra">Hembra</option>
+                    <option value="Macho">Macho</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-[#343B2D] mb-1">Peso Actual (kg)</label>
+                  <input
+                    type="number"
+                    value={editForm.peso_actual_kg ?? 0}
+                    onChange={e => setEditForm({ ...editForm, peso_actual_kg: Number(e.target.value) })}
+                    className="w-full px-3 py-2 border border-[#DDDCD1] rounded-lg font-mono focus:outline-none focus:border-[#83A653]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-[#343B2D] mb-1">Estado</label>
+                  <select
+                    value={editForm.estado || 'Activo'}
+                    onChange={e => setEditForm({ ...editForm, estado: e.target.value as Animal['estado'] })}
+                    className="w-full px-3 py-2 border border-[#DDDCD1] rounded-lg focus:outline-none focus:border-[#83A653]"
+                  >
+                    <option value="Activo">Activo</option>
+                    <option value="Vendido">Vendido</option>
+                    <option value="Muerto">Muerto</option>
+                    <option value="Consumido">Consumido</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block font-semibold text-[#343B2D] mb-1">Fecha de Nacimiento</label>
+                  <input
+                    type="date"
+                    value={editForm.fecha_nacimiento || ''}
+                    onChange={e => setEditForm({ ...editForm, fecha_nacimiento: e.target.value })}
+                    className="w-full px-3 py-2 border border-[#DDDCD1] rounded-lg font-mono focus:outline-none focus:border-[#83A653]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-[#343B2D] mb-1">Madre (Caravana)</label>
+                  <input
+                    type="text"
+                    value={editForm.madre_caravana || ''}
+                    onChange={e => setEditForm({ ...editForm, madre_caravana: e.target.value })}
+                    placeholder="Desconocida"
+                    className="w-full px-3 py-2 border border-[#DDDCD1] rounded-lg focus:outline-none focus:border-[#83A653]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-[#343B2D] mb-1">Padre / Toro</label>
+                  <input
+                    type="text"
+                    value={editForm.padre_caravana || ''}
+                    onChange={e => setEditForm({ ...editForm, padre_caravana: e.target.value })}
+                    placeholder="Desconocido"
+                    className="w-full px-3 py-2 border border-[#DDDCD1] rounded-lg focus:outline-none focus:border-[#83A653]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-[#343B2D] mb-1">Notas / Observaciones</label>
+                <textarea
+                  rows={2}
+                  value={editForm.notas || ''}
+                  onChange={e => setEditForm({ ...editForm, notas: e.target.value })}
+                  className="w-full px-3 py-2 border border-[#DDDCD1] rounded-lg focus:outline-none focus:border-[#83A653]"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 mt-6 pt-3 border-t border-[#DDDCD1]">
+              <button
+                type="button"
+                onClick={() => setModalEditar(false)}
+                className="px-4 py-2 border border-[#DDDCD1] rounded-lg text-xs font-semibold text-[#74796D] hover:bg-[#F7F7F2]"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                className="px-5 py-2 bg-[#83A653] hover:bg-[#536747] text-white rounded-lg text-xs font-bold transition-colors shadow-sm"
+              >
+                Guardar Cambios
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 };

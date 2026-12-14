@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { agricolaService } from '../../services/agricolaService';
+import { parametrosService } from '../../services/parametrosService';
 import { MonitoreoPlaga, Lote, TipoPlaga, SeveridadPlaga } from '../../types/agricola';
 import { 
   Bug, 
@@ -100,11 +101,6 @@ export const MonitoreoPlagasView: React.FC = () => {
       {/* Header */}
       <div className="bg-campo-card p-5 rounded-2xl border border-campo-borde shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="text-xs font-mono font-bold text-campo-oliva bg-campo-arena px-2 py-0.5 rounded border border-campo-borde">
-              FN-2.7 &bull; Sanidad Vegetal & Monitoreo a Campo
-            </span>
-          </div>
           <h2 className="text-xl font-extrabold text-campo-texto">
             Monitoreo de Plagas, Malezas y Enfermedades
           </h2>
@@ -215,7 +211,7 @@ export const MonitoreoPlagasView: React.FC = () => {
                   <Bug className="w-4 h-4 text-campo-oliva" />
                 </span>
                 <h3 className="text-sm font-bold text-campo-texto">
-                  Registro de Monitoreo Sanitario (FN-2.7)
+                  Registro de Monitoreo Sanitario
                 </h3>
               </div>
               <button onClick={() => setModalNuevoOpen(false)} className="text-campo-muted hover:text-campo-texto">✕</button>
@@ -240,12 +236,13 @@ export const MonitoreoPlagasView: React.FC = () => {
                   <select
                     value={formTipo}
                     onChange={(e) => setFormTipo(e.target.value as TipoPlaga)}
-                    className="w-full px-3 py-2 bg-campo-blanco border border-campo-borde rounded-lg text-campo-texto focus:outline-none focus:border-campo-verde capitalize"
+                    className="w-full px-3 py-2 bg-campo-blanco border border-campo-borde rounded-lg text-campo-texto focus:outline-none focus:border-campo-verde"
                   >
-                    <option value="insecto">Insecto / Oruga / Chinche</option>
-                    <option value="maleza">Maleza Resistente</option>
-                    <option value="enfermedad">Enfermedad Fúngica / Roya</option>
-                    <option value="otro">Otro</option>
+                    {parametrosService.getTiposAmenaza().map((am) => (
+                      <option key={am.id} value={am.codigo || am.nombre}>
+                        {am.nombre}
+                      </option>
+                    ))}
                   </select>
                 </div>
               </div>

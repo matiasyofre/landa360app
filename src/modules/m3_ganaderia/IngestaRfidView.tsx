@@ -15,7 +15,7 @@ import {
   LecturaRFID,
   LecturaRodeoCriaXlsx,
 } from '../../types/ganaderia';
-import { Cpu, UploadCloud, AlertTriangle, CheckCircle2, ShieldAlert, Check, Database, Scale, Heart, FileSpreadsheet } from 'lucide-react';
+import { Cpu, UploadCloud, AlertTriangle, CheckCircle2, ShieldAlert, Check, Database, Scale, Heart, FileSpreadsheet, Edit2, Trash2, X } from 'lucide-react';
 
 interface Props {
   onLecturaConsolidada?: () => void;
@@ -34,6 +34,52 @@ export const IngestaRfidView: React.FC<Props> = ({ onLecturaConsolidada }) => {
     lecturas: LecturaRFID[];
     inconsistencias: InconsistenciaGanadera[];
   } | null>(null);
+  const [editingIdx, setEditingIdx] = useState<number | null>(null);
+  const [editDraft, setEditDraft] = useState<Partial<LecturaRFID>>({});
+
+  const handleIniciarEdicionLectura = (idx: number, lec: LecturaRFID) => {
+    setEditingIdx(idx);
+    setEditDraft({
+      eid: lec.eid,
+      vid: lec.vid,
+      peso: lec.peso,
+      condicion: lec.condicion,
+      tacto: lec.tacto,
+      nota: lec.nota || lec.advertencia || '',
+    });
+  };
+
+  const handleGuardarEdicionLectura = (idx: number) => {
+    if (!resultadoParser) return;
+    const actualizadas = resultadoParser.lecturas.map((item, i) =>
+      i === idx
+        ? {
+            ...item,
+            eid: editDraft.eid ?? item.eid,
+            vid: editDraft.vid ?? item.vid,
+            peso: editDraft.peso !== undefined && String(editDraft.peso) !== '' ? Number(editDraft.peso) : undefined,
+            condicion: editDraft.condicion !== undefined && String(editDraft.condicion) !== '' ? Number(editDraft.condicion) : undefined,
+            tacto: editDraft.tacto || undefined,
+            nota: editDraft.nota || undefined,
+          }
+        : item
+    );
+    setResultadoParser({ ...resultadoParser, lecturas: actualizadas });
+    setEditingIdx(null);
+    setEditDraft({});
+  };
+
+  const handleEliminarLectura = (idx: number) => {
+    if (!resultadoParser) return;
+    setResultadoParser({
+      ...resultadoParser,
+      lecturas: resultadoParser.lecturas.filter((_, i) => i !== idx),
+    });
+    if (editingIdx === idx) {
+      setEditingIdx(null);
+      setEditDraft({});
+    }
+  };
 
   // Estado específico para planillas Excel (.xlsx) de Rodeo de Cría / IATF / Bastón
   const [xlsxBuffer, setXlsxBuffer] = useState<ArrayBuffer | null>(null);
@@ -405,7 +451,7 @@ export const IngestaRfidView: React.FC<Props> = ({ onLecturaConsolidada }) => {
         <div>
           <div className="flex items-center gap-2">
             <Cpu className="w-5 h-5 text-[#83A653]" />
-            <h3 className="text-lg font-bold text-[#24382C]">Ingesta de Archivo Oficial Tru-Test (FN-3.4 & FN-3.5)</h3>
+            <h3 className="text-lg font-bold text-[#24382C]">Ingesta de Archivo Oficial Tru-Test</h3>
           </div>
           <p className="text-xs text-[#74796D] mt-0.5">
             Parser de alta fidelidad para sesiones de balanza y bastón Tru-Test (columnas: EID, VID, Date, Time, Condición, Tacto, NOTA).
@@ -713,7 +759,7 @@ export const IngestaRfidView: React.FC<Props> = ({ onLecturaConsolidada }) => {
                   <div className="flex items-center gap-2 mb-2 text-[#C65B50]">
                     <ShieldAlert className="w-5 h-5 font-bold" />
                     <h4 className="font-bold text-sm">
-                      FN-3.5: Auditoría de Inconsistencias ({resultadoParser.inconsistencias.length} detectadas)
+                      Auditoría de Inconsistencias ({resultadoParser.inconsistencias.length} detectadas)
                     </h4>
                   </div>
                   <div className="space-y-2 max-h-40 overflow-y-auto">
@@ -778,38 +824,83 @@ export const IngestaRfidView: React.FC<Props> = ({ onLecturaConsolidada }) => {
                         <th className="py-2.5 px-3 text-center">Condición</th>
                         <th className="py-2.5 px-3">Tacto</th>
                         <th className="py-2.5 px-3">Notas</th>
+                        {!consolidadoExitoso && <th className="py-2.5 px-3 text-center">Acciones</th>}
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#DDDCD1]">
-                      {resultadoParser.lecturas.map((lec, idx) => (
+                      {resultadoParser.lecturas.map((lec, idx) => {
+                        const isEditing = editingIdx === idx;
+                        return (
                         <tr key={idx} className="hover:bg-[#F7F7F2]/60">
                           <td className="py-2 px-3 font-mono text-[#536747] font-semibold">
-                            {lec.eid}
+                            {isEditing ? (
+                              <input
+                                type="text"
+                                value={editDraft.eid || ''}
+                                onChange={(e) => setEditDraft({ ...editDraft, eid: e.target.value })}
+                                className="w-36 px-1.5 py-1 text-[11px] font-mono border border-[#83A653] rounded bg-white"
+                              />
+                            ) : (
+                              lec.eid
+                            )}
                           </td>
                           <td className="py-2 px-3 font-bold text-[#24382C]">
-                            <span className="px-2 py-0.5 bg-[#E9E5D9] rounded font-mono text-xs">
-                              {lec.vid}
-                            </span>
+                            {isEditing ? (
+                              <input
+                                type="text"
+                                value={editDraft.vid || ''}
+                                onChange={(e) => setEditDraft({ ...editDraft, vid: e.target.value })}
+                                className="w-20 px-1.5 py-1 text-[11px] font-mono border border-[#83A653] rounded bg-white"
+                              />
+                            ) : (
+                              <span className="px-2 py-0.5 bg-[#E9E5D9] rounded font-mono text-xs">
+                                {lec.vid}
+                              </span>
+                            )}
                           </td>
                           <td className="py-2 px-3 text-[#74796D] font-mono text-[11px]">
                             {lec.fecha} {lec.hora ? `• ${lec.hora}` : ''}
                           </td>
                           <td className="py-2 px-3 text-right font-mono font-bold">
-                            {lec.peso ? (
+                            {isEditing ? (
+                              <input
+                                type="number"
+                                step="0.5"
+                                value={editDraft.peso ?? ''}
+                                onChange={(e) => setEditDraft({ ...editDraft, peso: e.target.value ? Number(e.target.value) : undefined })}
+                                className="w-20 px-1.5 py-1 text-[11px] font-mono text-right border border-[#83A653] rounded bg-white"
+                              />
+                            ) : lec.peso ? (
                               <span className="text-[#24382C] font-extrabold">{lec.peso} kg</span>
                             ) : (
                               <span className="text-gray-400 italic">-</span>
                             )}
                           </td>
                           <td className="py-2 px-3 text-center font-mono">
-                            {lec.condicion ? (
+                            {isEditing ? (
+                              <input
+                                type="number"
+                                step="0.5"
+                                value={editDraft.condicion ?? ''}
+                                onChange={(e) => setEditDraft({ ...editDraft, condicion: e.target.value ? Number(e.target.value) : undefined })}
+                                className="w-16 px-1.5 py-1 text-[11px] font-mono text-center border border-[#83A653] rounded bg-white"
+                              />
+                            ) : lec.condicion ? (
                               <span className="px-2 py-0.5 bg-[#B6A77D]/20 text-[#343B2D] rounded-full font-bold">
                                 {lec.condicion}
                               </span>
                             ) : '-'}
                           </td>
                           <td className="py-2 px-3">
-                            {lec.tacto ? (
+                            {isEditing ? (
+                              <input
+                                type="text"
+                                value={editDraft.tacto || ''}
+                                onChange={(e) => setEditDraft({ ...editDraft, tacto: e.target.value })}
+                                placeholder="PRENADA / VACIA"
+                                className="w-24 px-1.5 py-1 text-[11px] border border-[#83A653] rounded bg-white"
+                              />
+                            ) : lec.tacto ? (
                               <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${lec.tacto === 'PRENADA' ? 'bg-[#38845A]/15 text-[#38845A]' :
                                   lec.tacto === 'CICLICA' ? 'bg-[#52849A]/15 text-[#52849A]' :
                                     'bg-[#C65B50]/15 text-[#C65B50]'
@@ -819,10 +910,63 @@ export const IngestaRfidView: React.FC<Props> = ({ onLecturaConsolidada }) => {
                             ) : '-'}
                           </td>
                           <td className="py-2 px-3 text-[#74796D] text-[11px]">
-                            {lec.nota || lec.advertencia || '-'}
+                            {isEditing ? (
+                              <input
+                                type="text"
+                                value={editDraft.nota || ''}
+                                onChange={(e) => setEditDraft({ ...editDraft, nota: e.target.value })}
+                                className="w-28 px-1.5 py-1 text-[11px] border border-[#83A653] rounded bg-white"
+                              />
+                            ) : (
+                              lec.nota || lec.advertencia || '-'
+                            )}
                           </td>
+                          {!consolidadoExitoso && (
+                            <td className="py-2 px-3 text-center">
+                              {isEditing ? (
+                                <div className="flex items-center justify-center gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleGuardarEdicionLectura(idx)}
+                                    title="Guardar cambio"
+                                    className="p-1 rounded bg-[#83A653] text-white hover:bg-[#536747]"
+                                  >
+                                    <Check className="w-3.5 h-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => { setEditingIdx(null); setEditDraft({}); }}
+                                    title="Cancelar"
+                                    className="p-1 rounded bg-[#E9E5D9] text-[#343B2D] hover:bg-[#DDDCD1]"
+                                  >
+                                    <X className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              ) : (
+                                <div className="flex items-center justify-center gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleIniciarEdicionLectura(idx, lec)}
+                                    title="Editar registro antes de consolidar"
+                                    className="p-1 rounded text-[#74796D] hover:text-[#24382C] hover:bg-[#E9E5D9]"
+                                  >
+                                    <Edit2 className="w-3.5 h-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleEliminarLectura(idx)}
+                                    title="Eliminar registro antes de consolidar"
+                                    className="p-1 rounded text-[#74796D] hover:text-[#C65B50] hover:bg-[#C65B50]/10"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              )}
+                            </td>
+                          )}
                         </tr>
-                      ))}
+                      );
+                      })}
                     </tbody>
                   </table>
                 </div>

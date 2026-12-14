@@ -6,7 +6,6 @@ import {
   Upload, 
   MapPin, 
   CheckCircle2, 
-  Sparkles, 
   X, 
   AlertCircle
 } from 'lucide-react';
@@ -28,23 +27,6 @@ interface LoteDetectado {
   coordenadas: [number, number][];
   geojson: any;
 }
-
-// Coordenadas reales del archivo del proyecto: Export 2026-11-04 11_20.kml
-const KML_MUESTRA_REAL = `<?xml version='1.0' encoding='UTF-8' ?>
-<kml xmlns="http://www.opengis.net/kml/2.2">
-  <Document>
-    <Placemark>
-      <name>El Diluvio - Lote 1</name>
-      <Polygon>
-        <outerBoundaryIs>
-          <LinearRing>
-            <coordinates>-60.730095058679574,-35.47347562372689,0 -60.71884285658598,-35.482129820928826,0 -60.713600143790245,-35.47731643631554,0 -60.71203172206879,-35.47847080122286,0 -60.70681516081095,-35.47379453801994,0 -60.71928072720767,-35.46412360965696,0 -60.730095058679574,-35.47347562372689,0</coordinates>
-          </LinearRing>
-        </outerBoundaryIs>
-      </Polygon>
-    </Placemark>
-  </Document>
-</kml>`;
 
 export const KmlImporterModal: React.FC<Props> = ({
   tenantId,
@@ -111,10 +93,6 @@ export const KmlImporterModal: React.FC<Props> = ({
     } catch (err: any) {
       setErrorMsg(err.message);
     }
-  };
-
-  const handleCargarMuestraReal = () => {
-    procesarKMLText(KML_MUESTRA_REAL, 'Export 2026-11-04 11_20.kml (Muestra Oficial)');
   };
 
   const handleGuardarLotes = async () => {
@@ -205,21 +183,6 @@ export const KmlImporterModal: React.FC<Props> = ({
                 Soporta Polígonos de Google Earth, QGIS y monitores de siembra
               </span>
             </div>
-          </div>
-
-          {/* Botón de Muestra Real Oficial */}
-          <div className="flex justify-between items-center bg-campo-arena/40 p-3 rounded-xl border border-campo-borde text-xs">
-            <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-campo-verde" />
-              <span className="text-campo-texto">¿Deseas probar con el archivo real del proyecto?</span>
-            </div>
-            <button
-              type="button"
-              onClick={handleCargarMuestraReal}
-              className="px-3 py-1.5 font-semibold bg-campo-bosque text-white hover:bg-campo-oliva rounded-lg transition-colors flex items-center gap-1.5 text-xs shadow-sm"
-            >
-              <span>Cargar Muestra Real ("El Diluvio")</span>
-            </button>
           </div>
 
           {/* Listado de Lotes Detectados */}

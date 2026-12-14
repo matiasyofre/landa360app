@@ -6,7 +6,7 @@
 import React, { useState } from 'react';
 import { ganaderiaService } from '../../services/ganaderiaService';
 import { EventoSanitario, FarmacoVeterinario, Rodeo, PotreroGanadero } from '../../types/ganaderia';
-import { HeartPulse, ShieldCheck, AlertCircle, Plus, Clock, Trash2 } from 'lucide-react';
+import { HeartPulse, ShieldCheck, AlertCircle, Plus, Clock, Trash2, Edit2 } from 'lucide-react';
 
 export const PlanSanitarioView: React.FC = () => {
   const [eventos, setEventos] = useState<EventoSanitario[]>(ganaderiaService.getEventosSanitarios());
@@ -53,6 +53,7 @@ export const PlanSanitarioView: React.FC = () => {
   };
 
   const [modalSanitario, setModalSanitario] = useState(false);
+  const [editingEventoId, setEditingEventoId] = useState<string | null>(null);
   const [formSan, setFormSan] = useState({
     farmaco_id: farmacos[0]?.id || '',
     rodeo_id: rodeos[0]?.id || '',
@@ -66,6 +67,40 @@ export const PlanSanitarioView: React.FC = () => {
     notas: 'Campaña obligatoria de vacunación'
   });
 
+  const handleAbrirNuevo = () => {
+    setEditingEventoId(null);
+    setFormSan({
+      farmaco_id: farmacos[0]?.id || '',
+      rodeo_id: rodeos[0]?.id || '',
+      potrero_id: potreros[0]?.id || '',
+      fecha: new Date().toISOString().split('T')[0],
+      cantidad_animales: 80,
+      dosis_aplicada: '2 ml subcutáneo',
+      requiere_refuerzo: false,
+      fecha_refuerzo: '',
+      veterinario: 'Dr. Martín Valenzuela (M.P. 4921)',
+      notas: 'Campaña obligatoria de vacunación'
+    });
+    setModalSanitario(true);
+  };
+
+  const handleEditarEvento = (ev: EventoSanitario) => {
+    setEditingEventoId(ev.id);
+    setFormSan({
+      farmaco_id: ev.farmaco_id || farmacos[0]?.id || '',
+      rodeo_id: ev.rodeo_id || rodeos[0]?.id || '',
+      potrero_id: ev.potrero_id || potreros[0]?.id || '',
+      fecha: ev.fecha,
+      cantidad_animales: ev.cantidad_animales,
+      dosis_aplicada: ev.dosis_aplicada || '',
+      requiere_refuerzo: ev.requiere_refuerzo,
+      fecha_refuerzo: ev.fecha_refuerzo || '',
+      veterinario: ev.veterinario || '',
+      notas: ev.notas || ''
+    });
+    setModalSanitario(true);
+  };
+
   const handleGuardarSanitario = (e: React.FormEvent) => {
     e.preventDefault();
     if (!formSan.farmaco_id) return;
@@ -74,24 +109,46 @@ export const PlanSanitarioView: React.FC = () => {
     const rod = rodeos.find(r => r.id === formSan.rodeo_id);
     const pot = potreros.find(p => p.id === formSan.potrero_id);
 
-    ganaderiaService.registrarEventoSanitario({
-      tenant_id: 'default',
-      fecha: formSan.fecha,
-      farmaco_id: formSan.farmaco_id,
-      farmaco_nombre: farm?.nombre_comercial,
-      rodeo_id: formSan.rodeo_id,
-      rodeo_nombre: rod?.nombre,
-      potrero_id: formSan.potrero_id,
-      potrero_nombre: pot?.nombre,
-      cantidad_animales: Number(formSan.cantidad_animales),
-      dosis_aplicada: formSan.dosis_aplicada,
-      requiere_refuerzo: formSan.requiere_refuerzo,
-      fecha_refuerzo: formSan.requiere_refuerzo ? formSan.fecha_refuerzo : undefined,
-      veterinario: formSan.veterinario,
-      notas: formSan.notas
-    });
+    if (editingEventoId) {
+      const updated = ganaderiaService.updateEventoSanitario({
+        id: editingEventoId,
+        tenant_id: 'default',
+        fecha: formSan.fecha,
+        farmaco_id: formSan.farmaco_id,
+        farmaco_nombre: farm?.nombre_comercial,
+        rodeo_id: formSan.rodeo_id,
+        rodeo_nombre: rod?.nombre,
+        potrero_id: formSan.potrero_id,
+        potrero_nombre: pot?.nombre,
+        cantidad_animales: Number(formSan.cantidad_animales),
+        dosis_aplicada: formSan.dosis_aplicada,
+        requiere_refuerzo: formSan.requiere_refuerzo,
+        fecha_refuerzo: formSan.requiere_refuerzo ? formSan.fecha_refuerzo : undefined,
+        veterinario: formSan.veterinario,
+        notas: formSan.notas
+      });
+      setEventos(updated);
+    } else {
+      ganaderiaService.registrarEventoSanitario({
+        tenant_id: 'default',
+        fecha: formSan.fecha,
+        farmaco_id: formSan.farmaco_id,
+        farmaco_nombre: farm?.nombre_comercial,
+        rodeo_id: formSan.rodeo_id,
+        rodeo_nombre: rod?.nombre,
+        potrero_id: formSan.potrero_id,
+        potrero_nombre: pot?.nombre,
+        cantidad_animales: Number(formSan.cantidad_animales),
+        dosis_aplicada: formSan.dosis_aplicada,
+        requiere_refuerzo: formSan.requiere_refuerzo,
+        fecha_refuerzo: formSan.requiere_refuerzo ? formSan.fecha_refuerzo : undefined,
+        veterinario: formSan.veterinario,
+        notas: formSan.notas
+      });
+      setEventos(ganaderiaService.getEventosSanitarios());
+    }
 
-    setEventos(ganaderiaService.getEventosSanitarios());
+    setEditingEventoId(null);
     setModalSanitario(false);
   };
 
@@ -105,12 +162,12 @@ export const PlanSanitarioView: React.FC = () => {
             <h3 className="text-lg font-bold text-[#24382C]">Plan Sanitario Oficial & Agenda Veterinaria</h3>
           </div>
           <p className="text-xs text-[#74796D] mt-0.5">
-            Registro y seguimiento de planes oficiales (Aftosa, Carbunclo, Brucelosis), refuerzos y bloqueo preventivo de faena por carencia (FN-3.8).
+            Registro y seguimiento de planes oficiales (Aftosa, Carbunclo, Brucelosis), refuerzos y bloqueo preventivo de faena por carencia.
           </p>
         </div>
 
         <button
-          onClick={() => setModalSanitario(true)}
+          onClick={handleAbrirNuevo}
           className="flex items-center gap-1.5 px-4 py-2 bg-[#83A653] hover:bg-[#536747] text-white text-xs font-bold rounded-xl transition-all shadow-sm"
         >
           <Plus className="w-4 h-4" />
@@ -169,7 +226,7 @@ export const PlanSanitarioView: React.FC = () => {
               </button>
             )}
           </div>
-          <span className="text-xs text-[#74796D]">FN-3.8 Vademécum y Carencias</span>
+          <span className="text-xs text-[#74796D]">Vademécum y Carencias</span>
         </div>
 
         <div className="overflow-x-auto">
@@ -228,13 +285,22 @@ export const PlanSanitarioView: React.FC = () => {
                     </td>
                     <td className="py-3 px-4 text-[#74796D]">{ev.veterinario}</td>
                     <td className="py-3 px-4 text-right">
-                      <button
-                        onClick={() => handleEliminarEvento(ev.id, ev.farmaco_nombre)}
-                        className="p-1 text-[#74796D] hover:text-[#C65B50] transition-colors"
-                        title="Eliminar registro"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      <div className="flex items-center justify-end gap-1">
+                        <button
+                          onClick={() => handleEditarEvento(ev)}
+                          className="p-1 text-[#74796D] hover:text-[#24382C] transition-colors"
+                          title="Editar tratamiento"
+                        >
+                          <Edit2 className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          onClick={() => handleEliminarEvento(ev.id, ev.farmaco_nombre)}
+                          className="p-1 text-[#74796D] hover:text-[#C65B50] transition-colors"
+                          title="Eliminar registro"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -248,7 +314,9 @@ export const PlanSanitarioView: React.FC = () => {
       {modalSanitario && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
           <form onSubmit={handleGuardarSanitario} className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl border border-[#DDDCD1]">
-            <h3 className="text-base font-bold text-[#24382C] mb-4">Registrar Aplicación Veterinaria</h3>
+            <h3 className="text-base font-bold text-[#24382C] mb-4">
+              {editingEventoId ? 'Editar Aplicación Veterinaria' : 'Registrar Aplicación Veterinaria'}
+            </h3>
             <div className="space-y-3 text-xs">
               <div className="grid grid-cols-2 gap-3">
                 <div>

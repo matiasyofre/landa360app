@@ -6,6 +6,7 @@ import { ColaboradoresManager } from './modules/m1_nucleo/ColaboradoresManager';
 import { RolesManager } from './modules/m1_nucleo/RolesManager';
 import { AuditLogViewer } from './modules/m1_nucleo/AuditLogViewer';
 import { ExportBackupButton } from './modules/m1_nucleo/ExportBackupButton';
+import { ParametrosGeneralesManager } from './modules/m1_nucleo/ParametrosGeneralesManager';
 import { CultivosParamManager } from './modules/m2_agricola/CultivosParamManager';
 import { ModuloAgricolaHub } from './modules/m2_agricola/ModuloAgricolaHub';
 import { ModuloGanaderoHub } from './modules/m3_ganaderia/ModuloGanaderoHub';
@@ -14,12 +15,10 @@ import { ModuloFinanzasHub } from './modules/m5_finanzas/ModuloFinanzasHub';
 import { ModuloClimaMaquinariaHub } from './modules/m6_clima_maquinaria/ModuloClimaMaquinariaHub';
 import { LockScreen } from './modules/m1_nucleo/LockScreen';
 import { useInactivityLock } from './hooks/useInactivityLock';
-import { FloatingDockNav, LANDA_MODULES_META, NavModuleKey } from './components/FloatingDockNav';
+import { FloatingDockNav, NavModuleKey } from './components/FloatingDockNav';
 import { ModuleHeaderNav } from './components/ModuleHeaderNav';
 import {
   Building2,
-  Wifi,
-  Shield,
   ShieldCheck,
   Users,
   FileText,
@@ -28,7 +27,8 @@ import {
   LogOut,
   User,
   Sprout,
-  LayoutGrid
+  Settings,
+  Sliders
 } from 'lucide-react';
 
 type ModuleKey = NavModuleKey;
@@ -53,18 +53,17 @@ const ENABLED_MODULES = resolveEnabledModules();
 const isModuleEnabled = (m: ModuleKey) => ENABLED_MODULES.includes(m);
 
 function DashboardView() {
-  const { user, setUser, tenant, rolActivo, cambiarRolActivo, roles, puedeVerPrecios, logout } = useAuth();
+  const { user, setUser, tenant, rolActivo, cambiarRolActivo, puedeVerPrecios, isTenantLoading, logout } = useAuth();
   const [showWizard, setShowWizard] = useState(false);
   const [bentoOpen, setBentoOpen] = useState(false);
   const [moduloActivo, setModuloActivo] = useState<ModuleKey>(
     ENABLED_MODULES[ENABLED_MODULES.length - 1] ?? 'M1'
   );
-  const [activeTab, setActiveTab] = useState<'colaboradores' | 'roles' | 'auditoria' | 'respaldo' | 'parametros_agricolas'>('colaboradores');
+  const [activeTab, setActiveTab] = useState<'colaboradores' | 'roles' | 'auditoria' | 'respaldo' | 'parametros_agricolas' | 'parametros_generales'>('colaboradores');
   const [navRequest, setNavRequest] = useState<{ mod: ModuleKey; tab?: string; seq: number }>({
     mod: ENABLED_MODULES[ENABLED_MODULES.length - 1] ?? 'M1',
     seq: 0,
   });
-  const activeMeta = LANDA_MODULES_META.find((m) => m.key === moduloActivo) || LANDA_MODULES_META[0];
 
   const handleSelectModulo = (mod: ModuleKey, subTabId?: string) => {
     setModuloActivo(mod);
@@ -98,7 +97,19 @@ function DashboardView() {
     return <LockScreen onUnlock={unlock} />;
   }
 
-  // 3. Onboarding: si el usuario aún no configuró su campo
+  // 2.5. Esperar recuperación del establecimiento existente antes de mostrar Onboarding
+  if (isTenantLoading && !tenant) {
+    return (
+      <div className="min-h-screen bg-campo-blanco flex flex-col items-center justify-center p-6 text-campo-texto">
+        <div className="w-14 h-14 rounded-2xl bg-white border border-campo-borde p-2 shadow-sm flex items-center justify-center mb-3 animate-pulse">
+          <img src="/isotipo_landa360.png" alt="Landa360" className="w-full h-full object-contain" />
+        </div>
+        <p className="text-sm font-bold text-campo-bosque">Cargando tu establecimiento...</p>
+      </div>
+    );
+  }
+
+  // 3. Onboarding: solo si el usuario aún no configuró su campo por primera vez (o lo reabrió manualmente)
   if (!tenant || showWizard) {
     return (
       <div className="min-h-screen bg-campo-blanco p-4 sm:p-8 flex flex-col justify-center">
@@ -123,15 +134,6 @@ function DashboardView() {
           <div>
             <div className="flex items-center gap-2">
               <span className="font-extrabold text-base tracking-tight text-white">Landa360</span>
-              <button
-                type="button"
-                onClick={() => setBentoOpen(true)}
-                title="Cambiar módulo (Hub 360° • Ctrl+K)"
-                className="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-campo-verde/30 hover:bg-campo-verde/50 text-campo-arena border border-campo-verde/50 font-semibold transition-colors inline-flex items-center gap-1"
-              >
-                <LayoutGrid className="w-2.5 h-2.5 text-campo-verde" />
-                <span>{activeMeta.title}</span>
-              </button>
             </div>
             {/* Establecimiento activo */}
             <div className="flex items-center gap-2 text-[11px] text-campo-arena">
@@ -142,33 +144,20 @@ function DashboardView() {
           </div>
         </div>
 
-        {/* Simulador de Rol, Usuario y Acciones */}
+        {/* Usuario, Rol y Acciones */}
         <div className="flex items-center gap-3">
-          {/* Selector de Rol Activo */}
-          <div className="hidden sm:flex items-center gap-2 bg-black/20 px-3 py-1 rounded-lg border border-white/10 text-xs">
-            <span className="text-campo-arena text-[11px]">Rol Activo:</span>
-            <select
-              value={rolActivo?.id || ''}
-              onChange={(e) => cambiarRolActivo(e.target.value)}
-              className="bg-transparent text-white font-bold focus:outline-none cursor-pointer"
-            >
-              {roles.map((r) => (
-                <option key={r.id} value={r.id} className="bg-campo-bosque text-white">
-                  {r.nombre}
-                </option>
-              ))}
-            </select>
-          </div>
+          {/* Rol del Usuario (resuelto desde la base, solo lectura) */}
+          {rolActivo && (
+            <div className="hidden sm:flex items-center gap-1.5 bg-black/20 px-3 py-1 rounded-lg border border-white/10 text-xs">
+              <ShieldCheck className="w-3.5 h-3.5 text-campo-verde" />
+              <span className="text-white font-semibold">{rolActivo.nombre}</span>
+            </div>
+          )}
 
           {/* Badge Usuario Logueado */}
           <div className="hidden lg:flex items-center gap-1.5 text-xs text-white bg-black/20 px-2.5 py-1 rounded-lg border border-white/10">
             <User className="w-3.5 h-3.5 text-campo-verde" />
             <span className="truncate max-w-[130px]">{user.nombreCompleto}</span>
-          </div>
-
-          <div className="flex items-center gap-1.5 text-xs font-mono px-2.5 py-1 rounded-lg bg-campo-verde/20 text-campo-arena border border-campo-verde/40">
-            <Wifi className="w-3.5 h-3.5 text-campo-verde" />
-            <span className="hidden md:inline">PWA Offline</span>
           </div>
 
           <button
@@ -191,7 +180,7 @@ function DashboardView() {
       </header>
 
       {/* Main Body (espacio inferior pb-28 para convivir sin tapar con la Isla Flotante) */}
-      <main className="flex-1 max-w-[1440px] w-full mx-auto p-4 lg:p-6 pb-28 space-y-6">
+      <main key={tenant.id} className="flex-1 max-w-[1440px] w-full mx-auto p-4 lg:p-6 pb-28 space-y-6">
 
         {/* ================================================================== */}
         {/* VISTAS DEL MÓDULO 6: CLIMA, LLUVIAS & MAQUINARIA (8 FUNCIONES)     */}
@@ -248,15 +237,14 @@ function DashboardView() {
         )}
 
         {/* ================================================================== */}
-        {/* VISTAS DEL MÓDULO 1: SEGURIDAD & EQUIPO                            */}
+        {/* VISTAS DEL MÓDULO 1: CONFIGURACIÓN                                 */}
         {/* ================================================================== */}
         {moduloActivo === 'M1' && isModuleEnabled('M1') && (
           <div className="space-y-6">
             <ModuleHeaderNav
-              icon={Shield}
-              title="Administración & Seguridad"
-              subtitle={`Gestión de colaboradores, roles dinámicos, privacidad de costos y auditoría inmutable de ${tenant.nombreFantasia}.`}
-              statusBadge="Aislamiento RLS Activo"
+              icon={Settings}
+              title="Configuración"
+              subtitle={`Gestión de colaboradores, roles dinámicos, auditoría, respaldo y parámetros de ${tenant.nombreFantasia}.`}
               rightSlot={
                 <div className="flex items-center gap-3 text-xs font-mono bg-[#F7F7F2] px-4 py-2.5 rounded-2xl border border-[#DDDCD1]">
                   <div>
@@ -293,16 +281,18 @@ function DashboardView() {
                   label: 'Parámetros',
                   tabs: [
                     { id: 'parametros_agricolas', label: 'Cultivos & Campañas', icon: Sprout },
+                    { id: 'parametros_generales', label: 'Parámetros Generales', icon: Sliders },
                   ],
                 },
               ]}
             >
               {/* Vistas Módulo 1 */}
               {activeTab === 'colaboradores' && <ColaboradoresManager />}
-              {activeTab === 'roles' && <RolesManager />}
+              {activeTab === 'roles' && <RolesManager enabledModules={ENABLED_MODULES} />}
               {activeTab === 'auditoria' && <AuditLogViewer />}
               {activeTab === 'respaldo' && <ExportBackupButton />}
               {activeTab === 'parametros_agricolas' && <CultivosParamManager />}
+              {activeTab === 'parametros_generales' && <ParametrosGeneralesManager />}
             </ModuleHeaderNav>
           </div>
         )}

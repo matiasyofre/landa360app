@@ -6,7 +6,7 @@
 import React, { useState, useEffect } from 'react';
 import { ganaderiaService } from '../../services/ganaderiaService';
 import { exportarRodeoParaBastonCsv } from '../../services/ganaderiaXlsxService';
-import { Animal, CategoriaGanadera, Rodeo } from '../../types/ganaderia';
+import { Animal, CategoriaGanadera, Rodeo, PotreroGanadero } from '../../types/ganaderia';
 import { Users, Filter, Plus, ShieldAlert, Award, Trash2, Download, Heart } from 'lucide-react';
 
 interface Props {
@@ -18,11 +18,13 @@ export const InventarioRodeosView: React.FC<Props> = ({ onSelectAnimal, onRefres
   const [animales, setAnimales] = useState<Animal[]>(ganaderiaService.getAnimales());
   const [categorias, setCategorias] = useState<CategoriaGanadera[]>(ganaderiaService.getCategorias());
   const [rodeos, setRodeos] = useState<Rodeo[]>(ganaderiaService.getRodeos());
+  const [potreros, setPotreros] = useState<PotreroGanadero[]>(ganaderiaService.getPotreros());
 
   useEffect(() => {
     setAnimales(ganaderiaService.getAnimales());
     setCategorias(ganaderiaService.getCategorias());
     setRodeos(ganaderiaService.getRodeos());
+    setPotreros(ganaderiaService.getPotreros());
   }, []);
 
   const [filtroRodeo, setFiltroRodeo] = useState<string>('todos');
@@ -31,10 +33,10 @@ export const InventarioRodeosView: React.FC<Props> = ({ onSelectAnimal, onRefres
   const [filtroEco, setFiltroEco] = useState<string>('todos');
   const [filtroBusqueda, setFiltroBusqueda] = useState<string>('');
 
-  const handleLimpiarBase = () => {
-    if (window.confirm('¿Está seguro de que desea eliminar todos los animales y pesadas registradas? Esta acción dejará el inventario en 0.')) {
-      ganaderiaService.limpiarDatosDePrueba();
-      setAnimales([]);
+  const handleEliminarAnimalIndividual = (animal: Animal) => {
+    if (window.confirm(`¿Eliminar el animal caravana "${animal.caravana_visual}" del inventario?`)) {
+      const updated = ganaderiaService.deleteAnimal(animal.id);
+      setAnimales(updated);
       onRefresh?.();
     }
   };
@@ -46,6 +48,7 @@ export const InventarioRodeosView: React.FC<Props> = ({ onSelectAnimal, onRefres
     caravana_rfid: '',
     categoria_id: categorias[0]?.id || '',
     rodeo_id: '',
+    potrero_id: potreros[0]?.id || '',
     raza: 'Angus Negro',
     sexo: 'Hembra',
     peso_actual_kg: 400,
@@ -56,13 +59,17 @@ export const InventarioRodeosView: React.FC<Props> = ({ onSelectAnimal, onRefres
   const handleAbrirModalAlta = () => {
     const catsActuales = ganaderiaService.getCategorias();
     const rodsActuales = ganaderiaService.getRodeos();
+    const potsActuales = ganaderiaService.getPotreros();
     setCategorias(catsActuales);
     setRodeos(rodsActuales);
+    setPotreros(potsActuales);
+    const primerRodeo = rodsActuales[0];
     setNuevoAnimal({
       caravana_visual: '',
       caravana_rfid: '',
       categoria_id: catsActuales[0]?.id || '',
-      rodeo_id: rodsActuales[0]?.id || '',
+      rodeo_id: primerRodeo?.id || '',
+      potrero_id: primerRodeo?.potrero_id || potsActuales[0]?.id || '',
       raza: 'Angus Negro',
       sexo: 'Hembra',
       peso_actual_kg: 400,
@@ -78,6 +85,8 @@ export const InventarioRodeosView: React.FC<Props> = ({ onSelectAnimal, onRefres
 
     const cat = categorias.find(c => c.id === nuevoAnimal.categoria_id) || categorias[0];
     const rod = rodeos.find(r => r.id === nuevoAnimal.rodeo_id);
+    const potreroIdFinal = nuevoAnimal.potrero_id || rod?.potrero_id || potreros[0]?.id || undefined;
+    const pot = potreros.find(p => p.id === potreroIdFinal);
 
     const a: Animal = {
       id: `animal_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`,
@@ -89,6 +98,8 @@ export const InventarioRodeosView: React.FC<Props> = ({ onSelectAnimal, onRefres
       factor_ev: cat?.factor_ev || 1.0,
       rodeo_id: nuevoAnimal.rodeo_id || undefined,
       rodeo_nombre: rod ? rod.nombre : 'General',
+      potrero_id: potreroIdFinal,
+      potrero_nombre: pot ? pot.nombre : undefined,
       raza: nuevoAnimal.raza || 'Angus Negro',
       sexo: nuevoAnimal.sexo || 'Hembra',
       peso_actual_kg: Number(nuevoAnimal.peso_actual_kg) || 0,
@@ -313,17 +324,6 @@ export const InventarioRodeosView: React.FC<Props> = ({ onSelectAnimal, onRefres
               Exportar para Bastón RFID
             </button>
           )}
-          {animales.length > 0 && (
-            <button
-              onClick={handleLimpiarBase}
-              className="flex items-center justify-center gap-1.5 px-3 py-2 border border-[#C65B50]/30 text-[#C65B50] hover:bg-[#C65B50]/10 text-xs font-semibold rounded-xl transition-all"
-              title="Vaciar inventario y resetear datos"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-              Vaciar Datos
-            </button>
-          )}
-
           <button
             onClick={handleAbrirModalAlta}
             className="flex-1 md:flex-initial flex items-center justify-center gap-1.5 bg-[#83A653] hover:bg-[#536747] text-white text-xs font-bold px-4 py-2 rounded-xl transition-all shadow-sm"
@@ -340,7 +340,7 @@ export const InventarioRodeosView: React.FC<Props> = ({ onSelectAnimal, onRefres
           <h3 className="font-bold text-sm text-[#24382C]">
             Existencias de Hacienda ({animalesFiltrados.length} animales listados)
           </h3>
-          <span className="text-xs text-[#74796D]">FN-3.1 Control de Rodeos y Trazabilidad</span>
+          <span className="text-xs text-[#74796D]">Control de Rodeos y Trazabilidad</span>
         </div>
 
         <div className="overflow-x-auto">
@@ -366,7 +366,7 @@ export const InventarioRodeosView: React.FC<Props> = ({ onSelectAnimal, onRefres
                     <Users className="w-10 h-10 text-[#B6A77D] mx-auto mb-2 opacity-50" />
                     <p className="font-bold text-sm text-[#24382C]">No hay animales en el inventario</p>
                     <p className="text-xs text-[#74796D] mt-1 max-w-sm mx-auto">
-                      Suba un archivo de bastón Tru-Test en la pestaña <b>"FN-3.4 Bastón RFID"</b> o registre un animal con el botón superior.
+                      Suba un archivo de bastón Tru-Test en la pestaña <b>Bastón RFID</b> o registre un animal con el botón superior.
                     </p>
                   </td>
                 </tr>
@@ -431,12 +431,21 @@ export const InventarioRodeosView: React.FC<Props> = ({ onSelectAnimal, onRefres
                       {(a.factor_ev || 1.0).toFixed(2)}
                     </td>
                     <td className="py-3 px-4 text-center">
-                      <button
-                        onClick={() => onSelectAnimal?.(a)}
-                        className="px-2.5 py-1 bg-[#83A653]/15 hover:bg-[#83A653] text-[#24382C] hover:text-white rounded-lg text-[11px] font-semibold transition-all"
-                      >
-                        Ver Ficha
-                      </button>
+                      <div className="flex items-center justify-center gap-1.5">
+                        <button
+                          onClick={() => onSelectAnimal?.(a)}
+                          className="px-2.5 py-1 bg-[#83A653]/15 hover:bg-[#83A653] text-[#24382C] hover:text-white rounded-lg text-[11px] font-semibold transition-all"
+                        >
+                          Ver Ficha
+                        </button>
+                        <button
+                          onClick={() => handleEliminarAnimalIndividual(a)}
+                          title="Eliminar animal"
+                          className="p-1 text-[#74796D] hover:text-[#C65B50] rounded-lg hover:bg-[#C65B50]/10 transition-all"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -493,7 +502,15 @@ export const InventarioRodeosView: React.FC<Props> = ({ onSelectAnimal, onRefres
                   <label className="block font-semibold text-[#343B2D] mb-1">Rodeo Asignado</label>
                   <select
                     value={nuevoAnimal.rodeo_id || ''}
-                    onChange={e => setNuevoAnimal({ ...nuevoAnimal, rodeo_id: e.target.value })}
+                    onChange={e => {
+                      const newRodeoId = e.target.value;
+                      const rodSel = rodeos.find(r => r.id === newRodeoId);
+                      setNuevoAnimal({
+                        ...nuevoAnimal,
+                        rodeo_id: newRodeoId,
+                        potrero_id: rodSel?.potrero_id || nuevoAnimal.potrero_id || potreros[0]?.id || ''
+                      });
+                    }}
                     className="w-full px-3 py-2 border border-[#DDDCD1] rounded-lg focus:outline-none focus:border-[#83A653]"
                   >
                     <option value="">Sin rodeo asignado (General / Manga)</option>
@@ -502,6 +519,20 @@ export const InventarioRodeosView: React.FC<Props> = ({ onSelectAnimal, onRefres
                     ))}
                   </select>
                 </div>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-[#343B2D] mb-1">Potrero Asignado</label>
+                <select
+                  value={nuevoAnimal.potrero_id || ''}
+                  onChange={e => setNuevoAnimal({ ...nuevoAnimal, potrero_id: e.target.value })}
+                  className="w-full px-3 py-2 border border-[#DDDCD1] rounded-lg focus:outline-none focus:border-[#83A653]"
+                >
+                  <option value="">Sin asignar (Corral / Manga)</option>
+                  {potreros.map(p => (
+                    <option key={p.id} value={p.id}>{p.nombre} ({p.superficie_ha} ha)</option>
+                  ))}
+                </select>
               </div>
 
               <div className="grid grid-cols-3 gap-3">

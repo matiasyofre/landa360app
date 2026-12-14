@@ -1,7 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { agricolaService } from '../../services/agricolaService';
+import { stockService } from '../../services/stockService';
+import { parametrosService } from '../../services/parametrosService';
 import { OrdenTrabajo, Lote, TipoLabor, OTInsumo } from '../../types/agricola';
+import { InsumoGalpon } from '../../types/stock';
 import { 
   Tractor, 
   Plus, 
@@ -13,24 +16,18 @@ import {
   Droplets
 } from 'lucide-react';
 
-const TIPOS_LABOR: { value: TipoLabor; label: string }[] = [
-  { value: 'pulverizacion', label: 'Pulverización Terrestre' },
-  { value: 'siembra', label: 'Siembra Directa / Convencional' },
-  { value: 'fertilizacion', label: 'Fertilización al Voleo / Líquida' },
-  { value: 'barbecho', label: 'Barbecho Químico' },
-  { value: 'cosecha', label: 'Cosecha de Grano' },
-  { value: 'otra', label: 'Otra Labor Mecánica' }
-];
-
 export const OrdenesTrabajoManager: React.FC = () => {
   const { tenant, rolActivo } = useAuth();
   const tenantId = tenant?.id || 'demo-tenant-id';
 
-  // Blindaje de Seguridad FN-1.3: Ver Precios y Costos
+  // Blindaje de Seguridad: Ver Precios y Costos
   const puedeVerPrecios = rolActivo?.funcionesIds.includes('fn_1_3_privacidad_precios') ?? false;
+
+  const tiposLaborDisponibles = parametrosService.getTiposLabor();
 
   const [ots, setOts] = useState<OrdenTrabajo[]>([]);
   const [lotes, setLotes] = useState<Lote[]>([]);
+  const [insumosEnStock, setInsumosEnStock] = useState<InsumoGalpon[]>([]);
   const [campanaActivaId, setCampanaActivaId] = useState<string>('');
   const [filtroEstado, setFiltroEstado] = useState<string>('todas');
 
@@ -41,16 +38,15 @@ export const OrdenesTrabajoManager: React.FC = () => {
   const [otSeleccionada, setOtSeleccionada] = useState<OrdenTrabajo | null>(null);
 
   // Formulario Nueva OT
-  const [tipoLabor, setTipoLabor] = useState<TipoLabor>('pulverizacion');
+  const [tipoLabor, setTipoLabor] = useState<TipoLabor>(
+    (tiposLaborDisponibles[0]?.codigo || tiposLaborDisponibles[0]?.nombre || 'pulverizacion') as TipoLabor
+  );
   const [contratista, setContratista] = useState('');
   const [maquinaria, setMaquinaria] = useState('');
   const [tarifaContratista, setTarifaContratista] = useState<number>(12); // USD/ha
   const [lotesSeleccionadosIds, setLotesSeleccionadosIds] = useState<string[]>([]);
   const [observaciones, setObservaciones] = useState('');
-  const [insumosPrescriptos, setInsumosPrescriptos] = useState<OTInsumo[]>([
-    { productoNombre: 'Glifosato 66%', dosisHa: 2.5, unidad: 'lt/ha', cantidadTotalCalculada: 0 },
-    { productoNombre: '2,4-D Éster', dosisHa: 0.6, unidad: 'lt/ha', cantidadTotalCalculada: 0 }
-  ]);
+  const [insumosPrescriptos, setInsumosPrescriptos] = useState<OTInsumo[]>([]);
 
   // Formulario Cierre
   const [superficieReal, setSuperficieReal] = useState<number>(0);
@@ -65,13 +61,30 @@ export const OrdenesTrabajoManager: React.FC = () => {
 
   const cargarDatos = async () => {
     try {
-      const [lotesData, campanasData, otsData] = await Promise.all([
+      const [lotesData, campanasData, otsData, insumosData] = await Promise.all([
         agricolaService.obtenerLotes(tenantId),
         agricolaService.obtenerCampanas(tenantId),
-        agricolaService.obtenerOTs(tenantId)
+        agricolaService.obtenerOTs(tenantId),
+        stockService.obtenerInsumos(tenantId).catch(() => [] as InsumoGalpon[])
       ]);
       setLotes(lotesData);
       setOts(otsData);
+      const disponibles = insumosData.filter((i) => Number(i.stockActual) > 0);
+      setInsumosEnStock(disponibles);
+      setInsumosPrescriptos((prev) =>
+        prev.length > 0
+          ? prev
+          : disponibles.length > 0
+          ? [
+              {
+                productoNombre: disponibles[0].nombre,
+                dosisHa: 1.0,
+                unidad: disponibles[0].unidad === 'kg' ? 'kg/ha' : disponibles[0].unidad === 'bolsas' ? 'bolsas/ha' : 'lt/ha',
+                cantidadTotalCalculada: 0
+              }
+            ]
+          : []
+      );
 
       const activa = campanasData.find(c => c.activa) || campanasData[0];
       if (activa) setCampanaActivaId(activa.id);
@@ -187,17 +200,14 @@ export const OrdenesTrabajoManager: React.FC = () => {
       {/* Header del Bloque B */}
       <div className="bg-campo-card p-5 rounded-2xl border border-campo-borde shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="text-xs font-mono font-bold text-campo-oliva bg-campo-arena px-2 py-0.5 rounded border border-campo-borde">
-              FN-2.3 a FN-2.6 &bull; Operaciones de Campo & Órdenes de Trabajo
-            </span>
-            {!puedeVerPrecios && (
+          {!puedeVerPrecios && (
+            <div className="flex items-center gap-2 mb-1">
               <span className="text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full flex items-center gap-1">
                 <Lock className="w-3 h-3" />
-                FN-1.3 Blindaje: Tarifas Contratista Confidenciales
+                Tarifas Contratista Confidenciales
               </span>
-            )}
-          </div>
+            </div>
+          )}
           <h2 className="text-xl font-extrabold text-campo-texto">
             Prescripciones Técnicas y Órdenes de Trabajo (OT)
           </h2>
@@ -391,7 +401,7 @@ export const OrdenesTrabajoManager: React.FC = () => {
                 </span>
                 <div>
                   <h3 className="text-sm font-bold text-campo-texto">
-                    Prescripción Técnica de Labores e Insumos (FN-2.3)
+                    Prescripción Técnica de Labores e Insumos
                   </h3>
                   <p className="text-xs text-campo-muted">
                     Confección de receta agronómica y cálculo de dosis y caldo total
@@ -413,8 +423,8 @@ export const OrdenesTrabajoManager: React.FC = () => {
                     onChange={(e) => setTipoLabor(e.target.value as TipoLabor)}
                     className="w-full px-3 py-2 text-xs bg-campo-blanco border border-campo-borde rounded-lg text-campo-texto focus:outline-none focus:border-campo-verde"
                   >
-                    {TIPOS_LABOR.map(t => (
-                      <option key={t.value} value={t.value}>{t.label}</option>
+                    {tiposLaborDisponibles.map(t => (
+                      <option key={t.id} value={t.codigo || t.nombre}>{t.nombre}</option>
                     ))}
                   </select>
                 </div>
@@ -488,9 +498,15 @@ export const OrdenesTrabajoManager: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => {
+                      const primero = insumosEnStock[0];
                       setInsumosPrescriptos([
                         ...insumosPrescriptos,
-                        { productoNombre: '', dosisHa: 1.0, unidad: 'lt/ha', cantidadTotalCalculada: 0 }
+                        {
+                          productoNombre: primero?.nombre || '',
+                          dosisHa: 1.0,
+                          unidad: primero?.unidad === 'kg' ? 'kg/ha' : primero?.unidad === 'bolsas' ? 'bolsas/ha' : 'lt/ha',
+                          cantidadTotalCalculada: 0
+                        }
                       ]);
                     }}
                     className="text-xs font-semibold text-campo-verde hover:underline flex items-center gap-1"
@@ -499,21 +515,42 @@ export const OrdenesTrabajoManager: React.FC = () => {
                   </button>
                 </div>
 
+                {insumosEnStock.length === 0 && (
+                  <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-2">
+                    No hay insumos con stock disponible en el depósito. Registrá insumos con stock positivo para seleccionarlos en la receta.
+                  </p>
+                )}
+
                 <div className="space-y-2">
                   {insumosPrescriptos.map((ins, idx) => (
                     <div key={idx} className="grid grid-cols-12 gap-2 items-center text-xs">
                       <div className="col-span-5">
-                        <input
-                          type="text"
-                          placeholder="Nombre del insumo / principio activo"
+                        <select
                           value={ins.productoNombre}
                           onChange={(e) => {
                             const updated = [...insumosPrescriptos];
-                            updated[idx].productoNombre = e.target.value;
+                            const selectedName = e.target.value;
+                            updated[idx].productoNombre = selectedName;
+                            const found = insumosEnStock.find((s) => s.nombre === selectedName);
+                            if (found) {
+                              updated[idx].unidad =
+                                found.unidad === 'kg'
+                                  ? 'kg/ha'
+                                  : found.unidad === 'bolsas'
+                                  ? 'bolsas/ha'
+                                  : 'lt/ha';
+                            }
                             setInsumosPrescriptos(updated);
                           }}
                           className="w-full px-2 py-1.5 bg-campo-blanco border border-campo-borde rounded text-xs text-campo-texto focus:outline-none focus:border-campo-verde"
-                        />
+                        >
+                          <option value="">Seleccionar insumo en stock...</option>
+                          {insumosEnStock.map((item) => (
+                            <option key={item.id} value={item.nombre}>
+                              {item.nombre} ({item.stockActual} {item.unidad} disp.)
+                            </option>
+                          ))}
+                        </select>
                       </div>
                       <div className="col-span-2">
                         <input
