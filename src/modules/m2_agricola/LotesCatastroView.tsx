@@ -129,7 +129,7 @@ export const LotesCatastroView: React.FC = () => {
     }, 200);
 
     return () => clearTimeout(t);
-  }, [lotes]);
+  }, [lotes, filtroCampoId]);
 
   const cambiarCapa = (tipo: 'google' | 'esri' | 'osm') => {
     const map = mapInstanceRef.current;
@@ -166,6 +166,23 @@ export const LotesCatastroView: React.FC = () => {
     map.invalidateSize();
   };
 
+  const resolverColorSatelital = (rawHex?: string): { fill: string; border: string } => {
+    const hex = (rawHex || '').trim().toUpperCase();
+    // Colores apagados/grises/verdes oscuros que se pierden sobre imagen satelital -> potenciar contraste
+    const mapaAltoContraste: Record<string, { fill: string; border: string }> = {
+      '#74796D': { fill: '#F97316', border: '#FFF200' }, // Barbecho Químico -> Naranja vivo + borde amarillo
+      '#83A653': { fill: '#22C55E', border: '#FFF200' }, // Soja / Verde base -> Verde esmeralda brillante
+      '#38845A': { fill: '#10B981', border: '#FFF200' }, // Pastura -> Esmeralda vivo
+      '#B6A77D': { fill: '#FACC15', border: '#FFFFFF' }, // Trigo -> Amarillo oro brillante
+      '#C8B27B': { fill: '#FBBF24', border: '#FFFFFF' }, // Cebada -> Ámbar brillante
+    };
+    if (mapaAltoContraste[hex]) return mapaAltoContraste[hex];
+    if (hex && /^#[0-9A-F]{6}$/.test(hex)) {
+      return { fill: hex, border: '#FFF200' };
+    }
+    return { fill: '#F97316', border: '#FFF200' };
+  };
+
   const renderizarPoligonosEnMapa = () => {
     const map = mapInstanceRef.current;
     const group = geojsonLayersGroupRef.current;
@@ -174,26 +191,44 @@ export const LotesCatastroView: React.FC = () => {
     group.clearLayers();
 
     const bounds: L.LatLngBounds[] = [];
+    const lotesAMostrar = lotes.filter((l) => {
+      if (filtroCampoId === 'todos') return true;
+      const esPrincipal = campos[0]?.id === filtroCampoId;
+      return l.campoId === filtroCampoId || (esPrincipal && !l.campoId);
+    });
 
-    lotes.forEach((lote) => {
+    lotesAMostrar.forEach((lote) => {
       if (lote.poligonoGeo) {
         try {
-          const color = lote.colorHex || lote.cultivoColor || '#83A653';
+          const cultivoMatch = cultivos.find(c => c.id === lote.cultivoId);
+          const rawColor = lote.colorHex || lote.cultivoColor || cultivoMatch?.colorHex || '#F97316';
+          const { fill, border } = resolverColorSatelital(rawColor);
+
           const layer = L.geoJSON(lote.poligonoGeo, {
             style: {
-              color: color,
-              weight: 3,
-              fillColor: color,
+              color: border,
+              weight: 3.5,
+              opacity: 1,
+              fillColor: fill,
               fillOpacity: 0.45
             }
           });
+
+          layer.bindTooltip(
+            `<span style="font-weight:800;font-size:11px;color:#FFFFFF;text-shadow:0 1px 3px rgba(0,0,0,0.95);">${lote.nombre} · ${lote.superficieHa.toFixed(1)} ha</span>`,
+            {
+              permanent: true,
+              direction: 'center',
+              className: 'bg-transparent border-0 shadow-none p-0 pointer-events-none'
+            }
+          );
 
           layer.bindPopup(`
             <div style="font-family: sans-serif; font-size: 12px; color: #1e293b; padding: 4px;">
               <h4 style="margin: 0 0 4px 0; font-weight: bold; font-size: 14px; color: #24382C;">
                 ${lote.nombre}
               </h4>
-              <p style="margin: 2px 0;"><strong>Cultivo:</strong> ${lote.cultivoNombre || 'Sin asignar'}</p>
+              <p style="margin: 2px 0;"><strong>Cultivo:</strong> ${lote.cultivoNombre || cultivoMatch?.nombre || 'Sin asignar'}</p>
               <p style="margin: 2px 0;"><strong>Superficie:</strong> <span style="color: #38845A; font-weight: bold;">${lote.superficieHa} ha</span></p>
               <p style="margin: 2px 0; text-transform: capitalize;"><strong>Aptitud:</strong> ${lote.aptitud}</p>
             </div>
