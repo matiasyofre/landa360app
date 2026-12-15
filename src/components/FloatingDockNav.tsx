@@ -77,8 +77,8 @@ export const LANDA_MODULES_META: NavModuleMeta[] = [
       { id: 'roles', label: 'Roles', icon: ShieldCheck },
       { id: 'auditoria', label: 'Auditoría', icon: FileText },
       { id: 'respaldo', label: 'Respaldo', icon: Download },
-      { id: 'parametros_agricolas', label: 'Cultivos', icon: Sprout },
-      { id: 'parametros_generales', label: 'Parámetros', icon: Sliders },
+      { id: 'parametros_agricolas', label: 'P. Agrícolas', icon: Sprout },
+      { id: 'parametros_generales', label: 'P. Ganaderos', icon: Sliders },
     ],
   },
   {
