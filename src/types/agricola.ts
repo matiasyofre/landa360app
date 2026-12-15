@@ -161,6 +161,6 @@ export const CULTIVOS_SUGERIDOS_BASE: Omit<Cultivo, 'id' | 'tenantId'>[] = [
   { nombre: 'Trigo', tipo: 'agricola', colorHex: '#B6A77D', esActivo: true, descripcion: 'Fino ciclo invernal' },
   { nombre: 'Girasol', tipo: 'agricola', colorHex: '#EAB308', esActivo: true, descripcion: 'Girasol tradicional o confitero' },
   { nombre: 'Cebada Cervecera', tipo: 'agricola', colorHex: '#C8B27B', esActivo: true, descripcion: 'Cebada bajo contrato cervecero' },
-  { nombre: 'Barbecho Químico', tipo: 'barbecho', colorHex: '#74796D', esActivo: true, descripcion: 'Lote en descanso con control de malezas' },
+  { nombre: 'Barbecho Químico', tipo: 'barbecho', colorHex: '#F97316', esActivo: true, descripcion: 'Lote en descanso con control de malezas' },
   { nombre: 'Pastura Alfalfa', tipo: 'forrajero', colorHex: '#38845A', esActivo: true, descripcion: 'Pastura perenne para pastoreo / rollos' }
 ];
