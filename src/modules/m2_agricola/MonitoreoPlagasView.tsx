@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { agricolaService } from '../../services/agricolaService';
 import { parametrosService } from '../../services/parametrosService';
+import { camposService, CampoEstablecimiento } from '../../services/camposService';
 import { MonitoreoPlaga, Lote, TipoPlaga, SeveridadPlaga } from '../../types/agricola';
 import { 
   Bug, 
@@ -16,7 +17,17 @@ export const MonitoreoPlagasView: React.FC = () => {
 
   const [monitoreos, setMonitoreos] = useState<MonitoreoPlaga[]>([]);
   const [lotes, setLotes] = useState<Lote[]>([]);
+  const [campos, setCampos] = useState<CampoEstablecimiento[]>(() => camposService.getCampos(tenantId));
   const [loteFiltro, setLoteFiltro] = useState<string>('todos');
+
+  const resolverEtiquetaLote = (l: Lote): string => {
+    const campoNombre =
+      l.campoNombre ||
+      campos.find((c) => c.id === l.campoId)?.nombre ||
+      campos[0]?.nombre ||
+      '';
+    return campoNombre ? `${campoNombre} — ${l.nombre}` : l.nombre;
+  };
   const [modalNuevoOpen, setModalNuevoOpen] = useState(false);
 
   // Formulario nuevo monitoreo
@@ -34,6 +45,7 @@ export const MonitoreoPlagasView: React.FC = () => {
 
   const cargarDatos = async () => {
     try {
+      setCampos(camposService.getCampos(tenantId));
       const [lotesData, monitoreosData] = await Promise.all([
         agricolaService.obtenerLotes(tenantId),
         agricolaService.obtenerMonitoreos(tenantId)
@@ -57,7 +69,7 @@ export const MonitoreoPlagasView: React.FC = () => {
     try {
       await agricolaService.crearMonitoreo(tenantId, {
         loteId: formLoteId,
-        loteNombre: loteSeleccionado?.nombre,
+        loteNombre: loteSeleccionado ? resolverEtiquetaLote(loteSeleccionado) : undefined,
         fecha: new Date().toISOString().split('T')[0],
         tipo: formTipo,
         plagaNombre: formPlaga.trim(),
@@ -119,7 +131,7 @@ export const MonitoreoPlagasView: React.FC = () => {
             >
               <option value="todos">Todos los lotes</option>
               {lotes.map(l => (
-                <option key={l.id} value={l.id}>{l.nombre}</option>
+                <option key={l.id} value={l.id}>{resolverEtiquetaLote(l)}</option>
               ))}
             </select>
           </div>
@@ -227,7 +239,7 @@ export const MonitoreoPlagasView: React.FC = () => {
                     className="w-full px-3 py-2 bg-campo-blanco border border-campo-borde rounded-lg text-campo-texto focus:outline-none focus:border-campo-verde"
                   >
                     {lotes.map(l => (
-                      <option key={l.id} value={l.id}>{l.nombre} ({l.superficieHa} ha)</option>
+                      <option key={l.id} value={l.id}>{resolverEtiquetaLote(l)} ({l.superficieHa} ha)</option>
                     ))}
                   </select>
                 </div>
