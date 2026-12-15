@@ -82,6 +82,9 @@ export const camposService = {
     const item: CampoEstablecimiento = { ...campo, tenantId: tid, activo: campo.activo ?? true };
     const updated = esEdicion ? list.map((c) => (c.id === item.id ? item : c)) : [...list, item];
     localStorage.setItem(key, JSON.stringify(updated));
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('landa360:campos-updated'));
+    }
 
     auditService.registrarEvento({
       tenantId: tid,
@@ -102,6 +105,9 @@ export const camposService = {
     const eliminado = list.find((c) => c.id === id);
     const updated = list.filter((c) => c.id !== id);
     localStorage.setItem(key, JSON.stringify(updated));
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('landa360:campos-updated'));
+    }
 
     if (eliminado) {
       auditService.registrarEvento({

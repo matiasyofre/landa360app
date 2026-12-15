@@ -217,7 +217,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const meta = authData?.user?.user_metadata;
         if (meta?.tenant_id && isValidUUID(meta.tenant_id)) {
           const fromDb = await tenantService.obtenerTenant(meta.tenant_id);
-          const resolved = fromDb || (meta.tenant_snapshot as TenantRecord | undefined) || null;
+          const snap = meta.tenant_snapshot as TenantRecord | undefined;
+          const resolved = fromDb
+            ? {
+                ...fromDb,
+                localidad: fromDb.localidad || snap?.localidad,
+                hectareasTotales: fromDb.hectareasTotales ?? snap?.hectareasTotales,
+                perfilProductivo: fromDb.perfilProductivo || snap?.perfilProductivo,
+              }
+            : snap || null;
           if (!cancelled && resolved) {
             aplicarTenantSincrono(resolved);
             setIsTenantLoading(false);
