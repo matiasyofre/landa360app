@@ -273,7 +273,7 @@ export const CultivosParamManager: React.FC = () => {
           <Info className="w-4 h-4 text-campo-oliva flex-shrink-0 mt-0.5" />
           <p>
             <strong className="text-campo-bosque">Personalización Total:</strong> Los cultivos creados aquí estarán inmediatamente disponibles en el 
-            <strong> Catastro de Lotes (FN-2.1)</strong> y en el <strong>Importador Satelital KML (FN-2.2)</strong>. El color asignado se reflejará directamente en el mapa satelital.
+            <strong> Catastro de Lotes</strong> y en el <strong>Importador Satelital KML</strong>. El color asignado se reflejará directamente en el mapa satelital.
           </p>
         </div>
       </div>

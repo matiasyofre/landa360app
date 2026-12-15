@@ -297,8 +297,8 @@ function DashboardView() {
                   id: 'parametros',
                   label: 'Parámetros',
                   tabs: [
-                    { id: 'parametros_agricolas', label: 'Cultivos & Campañas', icon: Sprout },
-                    { id: 'parametros_generales', label: 'Parámetros Generales', icon: Sliders },
+                    { id: 'parametros_agricolas', label: 'Parámetros Agrícolas', icon: Sprout },
+                    { id: 'parametros_generales', label: 'Parámetros Ganaderos', icon: Sliders },
                   ],
                 },
               ]}

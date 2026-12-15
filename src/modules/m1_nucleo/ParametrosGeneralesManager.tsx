@@ -258,7 +258,7 @@ export const ParametrosGeneralesManager: React.FC = () => {
             <Sliders className="w-4 h-4 text-campo-verde" />
           </div>
           <div>
-            <h2 className="text-lg font-bold text-campo-texto">Parámetros Generales del Establecimiento</h2>
+            <h2 className="text-lg font-bold text-campo-texto">Parámetros Ganaderos & Campos</h2>
             <p className="text-xs text-campo-muted">
               Administrá los catálogos operativos de Agricultura y Ganadería desde un solo lugar.
             </p>
