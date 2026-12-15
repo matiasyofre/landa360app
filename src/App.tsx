@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { camposService } from './services/camposService';
 import { AuthScreen } from './modules/m1_nucleo/AuthScreen';
 import { OnboardingWizard } from './modules/m1_nucleo/OnboardingWizard';
 import { ColaboradoresManager } from './modules/m1_nucleo/ColaboradoresManager';
@@ -66,6 +67,22 @@ function DashboardView() {
     mod: ENABLED_MODULES[ENABLED_MODULES.length - 1] ?? 'M1',
     seq: 0,
   });
+  const [superficieCamposHa, setSuperficieCamposHa] = useState<number>(0);
+
+  useEffect(() => {
+    if (!tenant) {
+      setSuperficieCamposHa(0);
+      return;
+    }
+    const recalcularSuperficie = () => {
+      const lista = camposService.getCampos(tenant.id);
+      const total = lista.reduce((acc, c) => acc + (Number(c.superficieHa) || 0), 0);
+      setSuperficieCamposHa(Number(total.toFixed(1)));
+    };
+    recalcularSuperficie();
+    window.addEventListener('landa360:campos-updated', recalcularSuperficie);
+    return () => window.removeEventListener('landa360:campos-updated', recalcularSuperficie);
+  }, [tenant]);
 
   const handleSelectModulo = (mod: NavModuleKey, subTabId?: string) => {
     const targetMod = mod as ModuleKey;
@@ -236,7 +253,7 @@ function DashboardView() {
               <div className="flex items-center gap-3 text-xs font-mono bg-campo-arena/70 px-3 py-2 rounded-xl border border-campo-borde">
                 <div>
                   <span className="text-campo-muted block text-[10px] uppercase font-semibold">Superficie</span>
-                  <span className="text-campo-texto font-bold text-sm">{tenant.hectareasTotales || 1250} ha</span>
+                  <span className="text-campo-texto font-bold text-sm">{superficieCamposHa.toLocaleString('es-AR')} ha</span>
                 </div>
                 <div className="border-l border-campo-borde pl-3">
                   <span className="text-campo-muted block text-[10px] uppercase font-semibold">Perfil</span>
