@@ -86,10 +86,10 @@ export function ColaboradoresManager() {
         setColaboradores([
           {
             id: 'usr_owner',
-            email: 'administrador@landa360.com',
-            nombreCompleto: 'Dueño / Administrador',
-            rolId: 'rol_dueno',
-            rolNombre: 'Dueño / Administrador',
+            email: user?.email || 'administrador@landa360.com',
+            nombreCompleto: user?.nombreCompleto || 'Dueño / Administrador',
+            rolId: roles[0]?.id || 'rol_dueno',
+            rolNombre: roles[0]?.nombre || 'Dueño / Administrador',
             estado: 'activo',
             telefono: '+54 9 11 4455-8899',
             createdAt: new Date().toISOString()
@@ -100,10 +100,10 @@ export function ColaboradoresManager() {
       setColaboradores([
         {
           id: 'usr_owner',
-          email: 'administrador@landa360.com',
-          nombreCompleto: 'Dueño / Administrador',
-          rolId: 'rol_dueno',
-          rolNombre: 'Dueño / Administrador',
+          email: user?.email || 'administrador@landa360.com',
+          nombreCompleto: user?.nombreCompleto || 'Dueño / Administrador',
+          rolId: roles[0]?.id || 'rol_dueno',
+          rolNombre: roles[0]?.nombre || 'Dueño / Administrador',
           estado: 'activo',
           telefono: '+54 9 11 4455-8899',
           createdAt: new Date().toISOString()

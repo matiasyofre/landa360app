@@ -135,7 +135,10 @@ function DashboardView() {
   if (!tenant || showWizard) {
     return (
       <div className="min-h-screen bg-campo-blanco p-4 sm:p-8 flex flex-col justify-center">
-        <OnboardingWizard onComplete={() => setShowWizard(false)} />
+        <OnboardingWizard
+          onComplete={() => setShowWizard(false)}
+          onCancel={tenant ? () => setShowWizard(false) : undefined}
+        />
       </div>
     );
   }

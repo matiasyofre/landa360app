@@ -203,7 +203,9 @@ export const FichaAnimalView: React.FC<Props> = ({ animalInicial, onVolver }) =>
             </div>
             <div className="text-right">
               <span className="text-[10px] text-[#74796D] uppercase block">Ganancia Diaria (GDP)</span>
-              <span className="text-2xl font-bold font-mono text-[#83A653]">+{animalActivo.gdp_historica_kg_dia.toFixed(3)} kg/d</span>
+              <span className={`text-2xl font-bold font-mono ${animalActivo.gdp_historica_kg_dia >= 0 ? 'text-[#83A653]' : 'text-[#C65B50]'}`}>
+                {animalActivo.gdp_historica_kg_dia >= 0 ? '+' : ''}{animalActivo.gdp_historica_kg_dia.toFixed(3)} kg/d
+              </span>
             </div>
           </div>
         </div>
@@ -296,8 +298,8 @@ export const FichaAnimalView: React.FC<Props> = ({ animalInicial, onVolver }) =>
                       <td className="py-2 px-3 font-mono">{p.fecha}</td>
                       <td className="py-2 px-3 text-right font-mono font-bold text-[#24382C]">{p.peso_kg} kg</td>
                       <td className="py-2 px-3 text-right font-mono text-[#74796D]">{p.dias_transcurridos || '-'}</td>
-                      <td className="py-2 px-3 text-right font-mono font-bold text-[#83A653]">
-                        {p.gdp_kg_dia !== undefined ? `+${p.gdp_kg_dia.toFixed(3)}` : '-'}
+                      <td className={`py-2 px-3 text-right font-mono font-bold ${p.gdp_kg_dia !== undefined && p.gdp_kg_dia < 0 ? 'text-[#C65B50]' : 'text-[#83A653]'}`}>
+                        {p.gdp_kg_dia !== undefined ? `${p.gdp_kg_dia >= 0 ? '+' : ''}${p.gdp_kg_dia.toFixed(3)}` : '-'}
                       </td>
                       <td className="py-2 px-3 text-[#74796D] text-[11px]">{p.origen_pesada}</td>
                     </tr>

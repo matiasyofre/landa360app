@@ -106,8 +106,11 @@ export const PlanSanitarioView: React.FC = () => {
     if (!formSan.farmaco_id) return;
 
     const farm = farmacos.find(f => f.id === formSan.farmaco_id);
-    const rod = rodeos.find(r => r.id === formSan.rodeo_id);
-    const pot = potreros.find(p => p.id === formSan.potrero_id);
+    const rodeosActuales = ganaderiaService.getRodeos();
+    const potrerosActuales = ganaderiaService.getPotreros();
+    const rod = rodeosActuales.find(r => r.id === formSan.rodeo_id) || rodeos.find(r => r.id === formSan.rodeo_id);
+    const potIdReal = rod?.potrero_id || formSan.potrero_id;
+    const pot = potrerosActuales.find(p => p.id === potIdReal) || potreros.find(p => p.id === potIdReal);
 
     if (editingEventoId) {
       const updated = ganaderiaService.updateEventoSanitario({
@@ -118,7 +121,7 @@ export const PlanSanitarioView: React.FC = () => {
         farmaco_nombre: farm?.nombre_comercial,
         rodeo_id: formSan.rodeo_id,
         rodeo_nombre: rod?.nombre,
-        potrero_id: formSan.potrero_id,
+        potrero_id: potIdReal,
         potrero_nombre: pot?.nombre,
         cantidad_animales: Number(formSan.cantidad_animales),
         dosis_aplicada: formSan.dosis_aplicada,
@@ -136,7 +139,7 @@ export const PlanSanitarioView: React.FC = () => {
         farmaco_nombre: farm?.nombre_comercial,
         rodeo_id: formSan.rodeo_id,
         rodeo_nombre: rod?.nombre,
-        potrero_id: formSan.potrero_id,
+        potrero_id: potIdReal,
         potrero_nombre: pot?.nombre,
         cantidad_animales: Number(formSan.cantidad_animales),
         dosis_aplicada: formSan.dosis_aplicada,

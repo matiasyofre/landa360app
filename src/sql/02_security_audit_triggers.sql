@@ -17,27 +17,28 @@ DECLARE
     v_old_values JSONB := NULL;
     v_new_values JSONB := NULL;
 BEGIN
-    -- Determinar tenant_id y record_id (como texto) para cualquier tabla auditada
+    -- Determinar tenant_id y record_id (como texto) sin acceder directo a NEW.id / OLD.id
+    -- (tablas como rol_funciones usan PK compuesta y no poseen columna id)
     IF TG_OP = 'DELETE' THEN
         v_old_values := to_jsonb(OLD);
-        v_record_id := v_old_values->>'id';
+        v_record_id := COALESCE(v_old_values->>'id', v_old_values->>'rol_id');
         v_tenant_id := CASE 
-            WHEN TG_TABLE_NAME = 'tenants' THEN OLD.id 
+            WHEN TG_TABLE_NAME = 'tenants' THEN (v_old_values->>'id')::UUID 
             ELSE (v_old_values->>'tenant_id')::UUID 
         END;
     ELSIF TG_OP = 'UPDATE' THEN
         v_old_values := to_jsonb(OLD);
         v_new_values := to_jsonb(NEW);
-        v_record_id := v_new_values->>'id';
+        v_record_id := COALESCE(v_new_values->>'id', v_new_values->>'rol_id');
         v_tenant_id := CASE 
-            WHEN TG_TABLE_NAME = 'tenants' THEN NEW.id 
+            WHEN TG_TABLE_NAME = 'tenants' THEN (v_new_values->>'id')::UUID 
             ELSE (v_new_values->>'tenant_id')::UUID 
         END;
     ELSIF TG_OP = 'INSERT' THEN
         v_new_values := to_jsonb(NEW);
-        v_record_id := v_new_values->>'id';
+        v_record_id := COALESCE(v_new_values->>'id', v_new_values->>'rol_id');
         v_tenant_id := CASE 
-            WHEN TG_TABLE_NAME = 'tenants' THEN NEW.id 
+            WHEN TG_TABLE_NAME = 'tenants' THEN (v_new_values->>'id')::UUID 
             ELSE (v_new_values->>'tenant_id')::UUID 
         END;
     END IF;
