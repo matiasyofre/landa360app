@@ -26,10 +26,13 @@ export function RolesManager({ enabledModules }: RolesManagerProps) {
   const { 
     roles, 
     rolActivo, 
-    cambiarRolActivo, 
     crearNuevoRol, 
     actualizarFuncionesRol
   } = useAuth();
+
+  // Estado local del rol seleccionado para edición (independiente del rol de sesión en el header)
+  const [selectedRolId, setSelectedRolId] = useState<string>(rolActivo?.id || roles[0]?.id || '');
+  const rolEditando = roles.find((r) => r.id === selectedRolId) || rolActivo || roles[0] || null;
 
   const todosLosModulos: { id: ModuloId; nombre: string; icon: typeof ShieldCheck }[] = [
     { id: 'M1', nombre: 'M1: Configuración', icon: ShieldCheck },
@@ -55,14 +58,14 @@ export function RolesManager({ enabledModules }: RolesManagerProps) {
   const funcionesDelModulo = CATALOGO_FUNCIONES.filter((f) => f.modulo === selectedModule);
 
   const toggleFuncion = async (funcionId: string) => {
-    if (!rolActivo) return;
-    const tiene = rolActivo.funcionesIds.includes(funcionId);
+    if (!rolEditando) return;
+    const tiene = rolEditando.funcionesIds.includes(funcionId);
     const nuevas = tiene
-      ? rolActivo.funcionesIds.filter((id) => id !== funcionId)
-      : [...rolActivo.funcionesIds, funcionId];
+      ? rolEditando.funcionesIds.filter((id) => id !== funcionId)
+      : [...rolEditando.funcionesIds, funcionId];
 
     setIsSaving(true);
-    await actualizarFuncionesRol(rolActivo.id, nuevas);
+    await actualizarFuncionesRol(rolEditando.id, nuevas);
     setIsSaving(false);
     setMensajeGuardado('Permisos actualizados y persistidos en Supabase');
     setTimeout(() => setMensajeGuardado(null), 3000);
@@ -74,7 +77,8 @@ export function RolesManager({ enabledModules }: RolesManagerProps) {
 
     setIsSaving(true);
     const funcionesIniciales = ['fn_2_5_cierre_labor', 'fn_4_4_galpon_insumos', 'fn_6_1_pluviometro'];
-    await crearNuevoRol(nuevoNombre, nuevaDesc, funcionesIniciales);
+    const creado = await crearNuevoRol(nuevoNombre, nuevaDesc, funcionesIniciales);
+    if (creado) setSelectedRolId(creado.id);
     setIsSaving(false);
     setNuevoNombre('');
     setNuevaDesc('');
@@ -120,13 +124,13 @@ export function RolesManager({ enabledModules }: RolesManagerProps) {
 
           <div className="space-y-2">
             {roles.map((r) => {
-              const isSelected = rolActivo?.id === r.id;
+              const isSelected = rolEditando?.id === r.id;
               const tienePermisoPrecios = r.funcionesIds.includes('fn_1_3_privacidad_precios');
 
               return (
                 <div
                   key={r.id}
-                  onClick={() => cambiarRolActivo(r.id)}
+                  onClick={() => setSelectedRolId(r.id)}
                   className={`p-3.5 rounded-2xl border transition-all cursor-pointer flex items-center justify-between ${
                     isSelected
                       ? 'bg-campo-arena border-campo-verde shadow-sm'
@@ -179,7 +183,7 @@ export function RolesManager({ enabledModules }: RolesManagerProps) {
               <div className="flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4 text-campo-verde" />
                 <span className="text-xs font-mono uppercase text-campo-muted">Editando permisos para:</span>
-                <span className="text-sm font-bold text-campo-texto">{rolActivo?.nombre}</span>
+                <span className="text-sm font-bold text-campo-texto">{rolEditando?.nombre}</span>
               </div>
               <p className="text-xs text-campo-muted mt-0.5">
                 Activá o desactivá funciones para este rol. Cada cambio impacta en la tabla <code className="text-campo-oliva font-mono text-[11px]">rol_funciones</code>.
@@ -219,7 +223,7 @@ export function RolesManager({ enabledModules }: RolesManagerProps) {
           {/* Lista de Funciones del Módulo */}
           <div className="space-y-2">
             {funcionesDelModulo.map((func) => {
-              const isChecked = rolActivo?.funcionesIds.includes(func.id);
+              const isChecked = rolEditando?.funcionesIds.includes(func.id);
 
               return (
                 <div

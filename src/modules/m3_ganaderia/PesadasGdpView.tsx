@@ -10,7 +10,7 @@ import { Scale, TrendingUp, Plus, Award } from 'lucide-react';
 
 export const PesadasGdpView: React.FC = () => {
   const [pesadas, setPesadas] = useState<PesadaAnimal[]>(ganaderiaService.getPesadas());
-  const [animales] = useState<Animal[]>(ganaderiaService.getAnimales());
+  const [animales, setAnimales] = useState<Animal[]>(ganaderiaService.getAnimales());
 
   const [modalPesada, setModalPesada] = useState(false);
   const [formPesada, setFormPesada] = useState({
@@ -34,14 +34,16 @@ export const PesadasGdpView: React.FC = () => {
     });
 
     setPesadas(ganaderiaService.getPesadas());
+    setAnimales(ganaderiaService.getAnimales());
     setModalPesada(false);
   };
 
   // Promedio GDP del establecimiento
   const pesadasConGdp = pesadas.filter(p => p.gdp_kg_dia !== undefined && p.gdp_kg_dia !== 0);
-  const gdpPromedio = pesadasConGdp.length > 0
-    ? (pesadasConGdp.reduce((acc, p) => acc + (p.gdp_kg_dia || 0), 0) / pesadasConGdp.length).toFixed(3)
-    : '0.000';
+  const gdpPromedioNum = pesadasConGdp.length > 0
+    ? pesadasConGdp.reduce((acc, p) => acc + (p.gdp_kg_dia || 0), 0) / pesadasConGdp.length
+    : 0;
+  const gdpPromedioLabel = `${gdpPromedioNum >= 0 ? '+' : ''}${gdpPromedioNum.toFixed(3)}`;
 
   return (
     <div className="space-y-6">
@@ -74,7 +76,9 @@ export const PesadasGdpView: React.FC = () => {
           </div>
           <div>
             <p className="text-xs font-semibold text-[#74796D] uppercase">GDP Promedio Campo</p>
-            <p className="text-2xl font-bold font-mono text-[#24382C]">+{gdpPromedio} <span className="text-sm font-normal text-[#74796D]">kg/día</span></p>
+            <p className={`text-2xl font-bold font-mono ${gdpPromedioNum >= 0 ? 'text-[#24382C]' : 'text-[#C65B50]'}`}>
+              {gdpPromedioLabel} <span className="text-sm font-normal text-[#74796D]">kg/día</span>
+            </p>
           </div>
         </div>
 

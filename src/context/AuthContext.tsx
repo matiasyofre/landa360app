@@ -31,7 +31,7 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 // Roles por defecto del sistema (Escenario A)
-const ROLES_PREDETERMINADOS = (tenantId: string): Rol[] => [
+export const ROLES_PREDETERMINADOS = (tenantId: string): Rol[] => [
   {
     id: 'rol_dueno',
     tenantId,
@@ -271,26 +271,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           } catch {}
         }
 
-        const { data: existingTenants } = await supabase
-          .from('tenants')
-          .select('*')
-          .eq('activo', true)
-          .order('created_at', { ascending: false })
-          .limit(1);
-
-        if (!cancelled && existingTenants && existingTenants.length > 0) {
-          const row = existingTenants[0];
-          const found: TenantRecord = {
-            id: row.id,
-            cuit: row.cuit,
-            razonSocial: row.razon_social,
-            nombreFantasia: row.nombre_fantasia,
-            activo: row.activo,
-            createdAt: row.created_at,
-          };
-          aplicarTenantSincrono(found);
-          supabase.auth.updateUser({ data: { tenant_id: found.id, tenant_snapshot: found } }).catch(() => {});
-        }
+        // Seguridad Multi-Tenant (FN-1.1): si el usuario autenticado no tiene tenant vinculado en
+        // user_metadata, public.usuarios ni caché propia, NO cargar tenants globales de terceros;
+        // dejar tenant en null para iniciar el Asistente "Armá tu campo" (Onboarding).
       } catch (err) {
         console.warn('Error al recuperar establecimiento del usuario:', err);
         const cachedRaw =
@@ -323,6 +306,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (dbRoles && dbRoles.length > 0) {
           setRoles(dbRoles);
           localStorage.setItem(localKey, JSON.stringify(dbRoles));
+          return;
+        }
+        // Si el tenant aún no tiene roles en BD, sembrar los 4 roles nativos con UUID reales
+        const seeded = await rbacService.sembrarRolesIniciales(tenant.id, ROLES_PREDETERMINADOS(tenant.id));
+        if (seeded.length > 0) {
+          setRoles(seeded);
+          localStorage.setItem(localKey, JSON.stringify(seeded));
           return;
         }
       }
@@ -453,7 +443,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       localStorage.setItem(`landa360_roles_${tenant.id}`, JSON.stringify(next));
       return next;
     });
-    setRolActivoId(nuevoRol.id);
     return nuevoRol;
   };
 

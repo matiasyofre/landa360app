@@ -145,6 +145,71 @@ export const rbacService = {
   },
 
   /**
+   * FN-1.2: Siembra los roles nativos del sistema con UUIDs reales para un tenant nuevo
+   */
+  async sembrarRolesIniciales(
+    tenantId: string,
+    plantillas: Array<{ nombre: string; descripcion?: string; esSistema?: boolean; funcionesIds: string[] }>
+  ): Promise<Rol[]> {
+    if (!isValidUUID(tenantId)) return [];
+    try {
+      const existentes = await this.obtenerRoles(tenantId);
+      if (existentes.length > 0) return existentes;
+
+      const creados: Rol[] = [];
+      for (const p of plantillas) {
+        const rolUuid =
+          typeof crypto !== 'undefined' && crypto.randomUUID
+            ? crypto.randomUUID()
+            : `00000000-0000-4000-8000-${String(Date.now() + creados.length).slice(-12).padStart(12, '0')}`;
+
+        const { data: rol, error: rolError } = await supabase
+          .from('roles')
+          .insert({
+            id: rolUuid,
+            tenant_id: tenantId,
+            nombre: p.nombre.trim(),
+            descripcion: (p.descripcion || '').trim(),
+            es_sistema: p.esSistema ?? true
+          })
+          .select()
+          .single();
+
+        if (rolError || !rol) {
+          console.warn('No se pudo sembrar rol inicial en Supabase:', p.nombre, rolError?.message);
+          continue;
+        }
+
+        if (p.funcionesIds.length > 0) {
+          const rows = p.funcionesIds.map((fId) => ({
+            rol_id: rol.id,
+            funcion_id: fId,
+            tenant_id: tenantId
+          }));
+          const { error: rfError } = await supabase.from('rol_funciones').insert(rows);
+          if (rfError) {
+            console.warn('No se pudieron sembrar funciones del rol:', p.nombre, rfError.message);
+          }
+        }
+
+        creados.push({
+          id: rol.id,
+          tenantId: rol.tenant_id,
+          nombre: rol.nombre,
+          descripcion: rol.descripcion,
+          esSistema: rol.es_sistema,
+          funcionesIds: p.funcionesIds
+        });
+      }
+
+      return creados;
+    } catch (err) {
+      console.warn('Error al sembrar roles iniciales:', err);
+      return [];
+    }
+  },
+
+  /**
    * FN-1.2: Crea un nuevo rol personalizado para el tenant
    */
   async crearRol(tenantId: string, nombre: string, descripcion: string, funcionesIds: string[]): Promise<Rol | null> {

@@ -781,8 +781,8 @@ export const OrdenesTrabajoManager: React.FC = () => {
 
               {/* RECETA INDIVIDUAL POR CADA LOTE SELECCIONADO */}
               {insumosEnStock.length === 0 && lotesDraft.length > 0 && (
-                <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-                  No hay insumos con stock disponible en el depósito. Registrá insumos con stock positivo para seleccionarlos en la receta.
+                <p className="text-[11px] text-campo-oliva bg-campo-arena/50 border border-campo-borde rounded-lg px-3 py-2">
+                  Sin stock cargado en Depósito: podés escribir manualmente el nombre de cada insumo en la receta.
                 </p>
               )}
 
@@ -849,7 +849,9 @@ export const OrdenesTrabajoManager: React.FC = () => {
                       {/* Filas de Productos del Lote */}
                       <div className="space-y-2">
                         <div className="grid grid-cols-12 gap-2 text-[10px] font-bold uppercase text-campo-muted px-1">
-                          <span className="col-span-5">Producto (Stock Depósito)</span>
+                          <span className="col-span-5">
+                            {insumosEnStock.length > 0 ? 'Producto (Stock Depósito)' : 'Producto / Insumo'}
+                          </span>
                           <span className="col-span-2">Dosis/ha</span>
                           <span className="col-span-2">Unidad</span>
                           <span className="col-span-2 text-right">Total Producto</span>
@@ -860,42 +862,66 @@ export const OrdenesTrabajoManager: React.FC = () => {
                           return (
                             <div key={iIdx} className="grid grid-cols-12 gap-2 items-center text-xs">
                               <div className="col-span-5">
-                                <select
-                                  value={ins.productoNombre}
-                                  onChange={(e) => {
-                                    const selectedName = e.target.value;
-                                    const found = insumosEnStock.find((s) => s.nombre === selectedName);
-                                    setLotesDraft((prev) =>
-                                      prev.map((item, bi) => {
-                                        if (bi !== bIdx) return item;
-                                        const nextIns = item.insumos.map((row, ri) =>
-                                          ri === iIdx
+                                {insumosEnStock.length > 0 ? (
+                                  <select
+                                    value={ins.productoNombre}
+                                    onChange={(e) => {
+                                      const selectedName = e.target.value;
+                                      const found = insumosEnStock.find((s) => s.nombre === selectedName);
+                                      setLotesDraft((prev) =>
+                                        prev.map((item, bi) => {
+                                          if (bi !== bIdx) return item;
+                                          const nextIns = item.insumos.map((row, ri) =>
+                                            ri === iIdx
+                                              ? {
+                                                  ...row,
+                                                  productoNombre: selectedName,
+                                                  unidad: found
+                                                    ? found.unidad === 'kg'
+                                                      ? 'kg/ha'
+                                                      : found.unidad === 'bolsas'
+                                                      ? 'bolsas/ha'
+                                                      : 'lt/ha'
+                                                    : row.unidad,
+                                                }
+                                              : row
+                                          );
+                                          return { ...item, insumos: nextIns };
+                                        })
+                                      );
+                                    }}
+                                    className="w-full px-2 py-1.5 bg-campo-card border border-campo-borde rounded text-xs text-campo-texto focus:outline-none focus:border-campo-verde"
+                                  >
+                                    <option value="">Seleccionar insumo en stock...</option>
+                                    {insumosEnStock.map((s) => (
+                                      <option key={s.id} value={s.nombre}>
+                                        {s.nombre} ({s.stockActual} {s.unidad} disp.)
+                                      </option>
+                                    ))}
+                                  </select>
+                                ) : (
+                                  <input
+                                    type="text"
+                                    value={ins.productoNombre}
+                                    onChange={(e) => {
+                                      const val = e.target.value;
+                                      setLotesDraft((prev) =>
+                                        prev.map((item, bi) =>
+                                          bi === bIdx
                                             ? {
-                                                ...row,
-                                                productoNombre: selectedName,
-                                                unidad: found
-                                                  ? found.unidad === 'kg'
-                                                    ? 'kg/ha'
-                                                    : found.unidad === 'bolsas'
-                                                    ? 'bolsas/ha'
-                                                    : 'lt/ha'
-                                                  : row.unidad,
+                                                ...item,
+                                                insumos: item.insumos.map((row, ri) =>
+                                                  ri === iIdx ? { ...row, productoNombre: val } : row
+                                                ),
                                               }
-                                            : row
-                                        );
-                                        return { ...item, insumos: nextIns };
-                                      })
-                                    );
-                                  }}
-                                  className="w-full px-2 py-1.5 bg-campo-card border border-campo-borde rounded text-xs text-campo-texto focus:outline-none focus:border-campo-verde"
-                                >
-                                  <option value="">Seleccionar insumo en stock...</option>
-                                  {insumosEnStock.map((s) => (
-                                    <option key={s.id} value={s.nombre}>
-                                      {s.nombre} ({s.stockActual} {s.unidad} disp.)
-                                    </option>
-                                  ))}
-                                </select>
+                                            : item
+                                        )
+                                      );
+                                    }}
+                                    placeholder="Ej. Glifosato 66%, 2,4-D Éster..."
+                                    className="w-full px-2 py-1.5 bg-campo-card border border-campo-borde rounded text-xs text-campo-texto focus:outline-none focus:border-campo-verde"
+                                  />
+                                )}
                               </div>
                               <div className="col-span-2">
                                 <input

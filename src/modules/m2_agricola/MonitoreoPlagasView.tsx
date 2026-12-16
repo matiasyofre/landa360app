@@ -148,7 +148,10 @@ export const MonitoreoPlagasView: React.FC = () => {
 
       {/* Grid de Monitoreos */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {monitoreosFiltrados.map((m) => (
+        {monitoreosFiltrados.map((m) => {
+          const loteAsociado = lotes.find((l) => l.id === m.loteId);
+          const etiquetaLote = loteAsociado ? resolverEtiquetaLote(loteAsociado) : (m.loteNombre || 'Lote');
+          return (
           <div
             key={m.id}
             className="bg-campo-card border border-campo-borde hover:border-campo-verde rounded-2xl p-5 shadow-sm transition-all flex flex-col justify-between"
@@ -158,7 +161,7 @@ export const MonitoreoPlagasView: React.FC = () => {
                 <div>
                   <span className="text-[10px] font-mono text-campo-muted flex items-center gap-1">
                     <Calendar className="w-3 h-3" />
-                    {m.fecha} &bull; Lote: <strong>{m.loteNombre || 'Lote'}</strong>
+                    {m.fecha} &bull; Lote: <strong>{etiquetaLote}</strong>
                   </span>
                   <h3 className="text-base font-bold text-campo-texto mt-1 flex items-center gap-1.5">
                     <Bug className="w-4 h-4 text-campo-oliva" />
@@ -194,7 +197,8 @@ export const MonitoreoPlagasView: React.FC = () => {
               </div>
             )}
           </div>
-        ))}
+          );
+        })}
       </div>
 
       {monitoreosFiltrados.length === 0 && (

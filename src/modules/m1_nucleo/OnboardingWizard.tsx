@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { useAuth } from '../../context/AuthContext';
-import { tenantService } from '../../services/tenantRbacService';
+import { useAuth, ROLES_PREDETERMINADOS } from '../../context/AuthContext';
+import { tenantService, rbacService, isValidUUID } from '../../services/tenantRbacService';
 import { agricolaService } from '../../services/agricolaService';
+import { supabase } from '../../config/supabase';
 import { 
   Building2, 
   MapPin, 
@@ -11,26 +12,30 @@ import {
   Tractor,
   Layers,
   Loader2,
-  LogOut
+  LogOut,
+  X
 } from 'lucide-react';
 
 interface OnboardingProps {
   onComplete?: () => void;
+  onCancel?: () => void;
 }
 
-export function OnboardingWizard({ onComplete }: OnboardingProps) {
-  const { setTenant, logout } = useAuth();
+export function OnboardingWizard({ onComplete, onCancel }: OnboardingProps) {
+  const { user, tenant, setTenant, logout } = useAuth();
   const [paso, setPaso] = useState<number>(1);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Form State
-  const [nombreFantasia, setNombreFantasia] = useState('Establecimiento La Juanita');
-  const [cuit, setCuit] = useState('30-71894523-4');
-  const [razonSocial, setRazonSocial] = useState('La Juanita Agropecuaria S.R.L.');
-  const [localidad, setLocalidad] = useState('Trenque Lauquen, Buenos Aires');
-  const [hectareasTotales, setHectareasTotales] = useState('1250');
-  const [perfil, setPerfil] = useState<'agricola' | 'ganadero' | 'mixto'>('mixto');
+  // Form State (precarga datos actuales si se reabre para reconfigurar)
+  const [nombreFantasia, setNombreFantasia] = useState(tenant?.nombreFantasia || 'Establecimiento La Juanita');
+  const [cuit, setCuit] = useState(tenant?.cuit || '30-71894523-4');
+  const [razonSocial, setRazonSocial] = useState(tenant?.razonSocial || 'La Juanita Agropecuaria S.R.L.');
+  const [localidad, setLocalidad] = useState(tenant?.localidad || 'Trenque Lauquen, Buenos Aires');
+  const [hectareasTotales, setHectareasTotales] = useState(
+    tenant?.hectareasTotales ? String(tenant.hectareasTotales) : '1250'
+  );
+  const [perfil, setPerfil] = useState<'agricola' | 'ganadero' | 'mixto'>(tenant?.perfilProductivo || 'mixto');
   
   // Primer lote
   const [nombreLote1, setNombreLote1] = useState('Lote 1 - El Bajo');
@@ -72,6 +77,29 @@ export function OnboardingWizard({ onComplete }: OnboardingProps) {
 
     setTenant(tenantCreado);
 
+    // FN-1.2: Sembrar roles nativos con UUID reales y registrar al propietario en public.usuarios
+    if (isValidUUID(tenantCreado.id)) {
+      try {
+        const seededRoles = await rbacService.sembrarRolesIniciales(
+          tenantCreado.id,
+          ROLES_PREDETERMINADOS(tenantCreado.id)
+        );
+        const rolDueno = seededRoles.find((r) => r.nombre.toLowerCase().includes('dueño')) || seededRoles[0];
+        if (user?.email && rolDueno && isValidUUID(rolDueno.id)) {
+          await supabase.from('usuarios').insert({
+            id: isValidUUID(user.id) ? user.id : crypto.randomUUID(),
+            tenant_id: tenantCreado.id,
+            email: user.email.trim().toLowerCase(),
+            nombre_completo: user.nombreCompleto || 'Dueño / Administrador',
+            rol_id: rolDueno.id,
+            activo: true
+          });
+        }
+      } catch (errRoles) {
+        console.warn('No se pudo sembrar roles/propietario en Onboarding (no bloqueante):', errRoles);
+      }
+    }
+
     // FN-1.6 (Paso 3): Persistir efectivamente el primer lote configurado en el Catastro Agrícola (M2)
     const haInicial = Number(haLote1);
     if (nombreLote1.trim() && haInicial > 0) {
@@ -80,7 +108,16 @@ export function OnboardingWizard({ onComplete }: OnboardingProps) {
           agricolaService.obtenerCampanas(tenantCreado.id),
           agricolaService.obtenerCultivos(tenantCreado.id)
         ]);
-        const campanaActiva = campanas.find((c) => c.activa) || campanas[0];
+        // Asegurar campaña real persistida en public.campanas (evita 409 FK lotes_campana_id_fkey)
+        let campanaActiva = campanas.find((c) => c.activa && c.id !== '00000000-0000-4000-8000-000020252026');
+        if (!campanaActiva) {
+          campanaActiva = await agricolaService.crearCampana(tenantCreado.id, {
+            nombre: 'Campaña 2025/2026',
+            fechaInicio: '2025-07-01',
+            fechaFin: '2026-06-30',
+            activa: true
+          });
+        }
         const cultivoNorm = cultivoLote1.trim().toLowerCase();
         const cultivoMatch = cultivos.find(
           (c) =>
@@ -139,6 +176,18 @@ export function OnboardingWizard({ onComplete }: OnboardingProps) {
               </div>
             ))}
           </div>
+
+          {onCancel && (
+            <button
+              type="button"
+              onClick={onCancel}
+              title="Cancelar y volver al Dashboard"
+              className="flex items-center gap-1 px-2.5 py-2 rounded-lg bg-campo-blanco text-campo-texto hover:bg-campo-arena border border-campo-borde text-xs font-semibold transition-colors"
+            >
+              <X className="w-3.5 h-3.5" />
+              <span>Volver</span>
+            </button>
+          )}
 
           <button
             type="button"
