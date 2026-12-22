@@ -295,34 +295,36 @@ export const FloatingDockNav: React.FC<Props> = ({
               marginBottom: '-4px', // puente invisible pegado al botón para no perder el hover
             }}
           >
-            {/* Guía semicircular sutil y fina (sin banda gruesa pesada) */}
+            {/* Domo semicircular con fondo oscuro semi-opaco hasta la barra del dock (evita ruido visual de fondo) */}
             <svg
               viewBox={`0 0 ${boxW} ${boxH}`}
-              className="absolute inset-0 w-full h-full pointer-events-none"
+              className="absolute inset-0 w-full h-full pointer-events-none drop-shadow-[0_-10px_24px_rgba(16,28,21,0.45)]"
             >
               <defs>
-                <radialGradient id={`crescent-glow-${m.key}`} cx="50%" cy="100%" r="65%">
-                  <stop offset="0%" stopColor="#1B2D22" stopOpacity="0.28" />
-                  <stop offset="75%" stopColor="#1B2D22" stopOpacity="0.10" />
-                  <stop offset="100%" stopColor="#1B2D22" stopOpacity="0" />
-                </radialGradient>
+                <linearGradient id={`crescent-dome-${m.key}`} x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stopColor="#1E3025" stopOpacity="0.93" />
+                  <stop offset="100%" stopColor="#142119" stopOpacity="0.96" />
+                </linearGradient>
                 <linearGradient id={`crescent-stroke-${m.key}`} x1="0%" y1="100%" x2="100%" y2="0%">
-                  <stop offset="0%" stopColor="#83A653" stopOpacity="0.18" />
-                  <stop offset="50%" stopColor="#A7C975" stopOpacity="0.65" />
-                  <stop offset="100%" stopColor="#83A653" stopOpacity="0.18" />
+                  <stop offset="0%" stopColor="#83A653" stopOpacity="0.28" />
+                  <stop offset="50%" stopColor="#A7C975" stopOpacity="0.72" />
+                  <stop offset="100%" stopColor="#83A653" stopOpacity="0.28" />
                 </linearGradient>
               </defs>
-              {/* Halo sutil de profundidad */}
+              {/* Fondo domo relleno desde el arco hasta la barra del dock */}
               <path
-                d={`M ${padX} ${baseY} A ${radiusX} ${radiusY} 0 0 1 ${padX + radiusX * 2} ${baseY} Z`}
-                fill={`url(#crescent-glow-${m.key})`}
+                d={`M ${padX - 18} ${boxH} L ${padX - 18} ${baseY} A ${radiusX + 18} ${radiusY + 14} 0 0 1 ${padX + radiusX * 2 + 18} ${baseY} L ${padX + radiusX * 2 + 18} ${boxH} Z`}
+                fill={`url(#crescent-dome-${m.key})`}
+                stroke={`url(#crescent-stroke-${m.key})`}
+                strokeWidth="1.5"
               />
-              {/* Línea guía curva fina conectando los nodos */}
+              {/* Línea guía curva sutil conectando los nodos */}
               <path
                 d={`M ${padX} ${baseY} A ${radiusX} ${radiusY} 0 0 1 ${padX + radiusX * 2} ${baseY}`}
                 fill="none"
-                stroke={`url(#crescent-stroke-${m.key})`}
-                strokeWidth="2"
+                stroke="rgba(167, 201, 117, 0.25)"
+                strokeWidth="1.2"
+                strokeDasharray="3 4"
                 strokeLinecap="round"
               />
             </svg>
