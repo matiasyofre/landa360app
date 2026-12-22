@@ -56,7 +56,7 @@ const ENABLED_MODULES = resolveEnabledModules();
 const isModuleEnabled = (mod: ModuleKey) => ENABLED_MODULES.includes(mod);
 
 function DashboardView() {
-  const { user, setUser, tenant, rolActivo, cambiarRolActivo, puedeVerPrecios, isTenantLoading, logout } = useAuth();
+  const { user, setUser, tenant, rolActivo, esAdmin, cambiarRolActivo, puedeVerPrecios, isTenantLoading, logout } = useAuth();
   const [showWizard, setShowWizard] = useState(false);
   const [moduloActivo, setModuloActivo] = useState<ModuleKey>(
     ENABLED_MODULES[ENABLED_MODULES.length - 1] ?? 'M1'
@@ -185,13 +185,15 @@ function DashboardView() {
             <span className="truncate max-w-[130px]">{user.nombreCompleto}</span>
           </div>
 
-          <button
-            onClick={() => setShowWizard(true)}
-            title="Reconfigurar Campo (Asistente)"
-            className="p-1.5 rounded-lg bg-white/10 text-campo-arena hover:text-white hover:bg-white/20 transition-colors"
-          >
-            <RefreshCw className="w-4 h-4" />
-          </button>
+          {esAdmin && (
+            <button
+              onClick={() => setShowWizard(true)}
+              title="Reconfigurar Campo (Asistente)"
+              className="p-1.5 rounded-lg bg-white/10 text-campo-arena hover:text-white hover:bg-white/20 transition-colors"
+            >
+              <RefreshCw className="w-4 h-4" />
+            </button>
+          )}
 
           {/* Botón Cerrar Sesión */}
           <button
