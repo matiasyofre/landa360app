@@ -265,16 +265,16 @@ export const FloatingDockNav: React.FC<Props> = ({
     const isActive = moduloActivo === m.key;
     const isFanOpen = hoveredMod === m.key && !bentoOpen;
     const count = m.subItems.length;
-    // Radio elíptico calculado para garantizar >= 24px de aire libre entre pills en la cúspide (5, 6 y 7 ítems)
-    const radiusX = count >= 7 ? 265 : count === 6 ? 235 : 190;
-    const radiusY = count >= 7 ? 152 : count === 6 ? 136 : 118;
-    const padX = 76;
-    const topPad = 42;
+    // Arco elíptico compacto y proporcionado según la cantidad de opciones (sin hueco exagerado)
+    const radiusX = count >= 7 ? 216 : count === 6 ? 192 : count === 5 ? 162 : 134;
+    const radiusY = count >= 7 ? 94 : count === 6 ? 84 : count === 5 ? 70 : 58;
+    const padX = 68;
+    const topPad = 24;
     const baseY = radiusY + topPad;
     const boxW = radiusX * 2 + padX * 2;
-    const boxH = baseY + 26;
-    const startDeg = count >= 6 ? 174 : 172;
-    const endDeg = count >= 6 ? 6 : 8;
+    const boxH = baseY + 18;
+    const startDeg = count >= 7 ? 172 : count === 6 ? 170 : 168;
+    const endDeg = count >= 7 ? 8 : count === 6 ? 10 : 12;
 
     return (
       <div
@@ -283,7 +283,7 @@ export const FloatingDockNav: React.FC<Props> = ({
         onMouseEnter={() => openFan(m.key)}
         onMouseLeave={scheduleCloseFan}
       >
-        {/* MEDIALUNA RADIAL CON LAS FUNCIONES DEL MÓDULO (AL HOVER) */}
+        {/* MEDIALUNA RADIAL COMPACTA CON LAS FUNCIONES DEL MÓDULO (AL HOVER) */}
         {isFanOpen && (
           <div
             onMouseEnter={() => openFan(m.key)}
@@ -292,33 +292,44 @@ export const FloatingDockNav: React.FC<Props> = ({
             style={{
               width: `${boxW}px`,
               height: `${boxH}px`,
-              marginBottom: '-6px', // puente invisible pegado al botón para no perder el hover
+              marginBottom: '-4px', // puente invisible pegado al botón para no perder el hover
             }}
           >
-            {/* Arco Glassmorphic SVG en forma de Medialuna */}
+            {/* Guía semicircular sutil y fina (sin banda gruesa pesada) */}
             <svg
               viewBox={`0 0 ${boxW} ${boxH}`}
               className="absolute inset-0 w-full h-full pointer-events-none"
             >
               <defs>
-                <linearGradient id={`crescent-${m.key}`} x1="0%" y1="100%" x2="100%" y2="0%">
-                  <stop offset="0%" stopColor="#19281F" stopOpacity="0.80" />
-                  <stop offset="50%" stopColor="#24382C" stopOpacity="0.88" />
-                  <stop offset="100%" stopColor="#19281F" stopOpacity="0.80" />
+                <radialGradient id={`crescent-glow-${m.key}`} cx="50%" cy="100%" r="65%">
+                  <stop offset="0%" stopColor="#1B2D22" stopOpacity="0.28" />
+                  <stop offset="75%" stopColor="#1B2D22" stopOpacity="0.10" />
+                  <stop offset="100%" stopColor="#1B2D22" stopOpacity="0" />
+                </radialGradient>
+                <linearGradient id={`crescent-stroke-${m.key}`} x1="0%" y1="100%" x2="100%" y2="0%">
+                  <stop offset="0%" stopColor="#83A653" stopOpacity="0.18" />
+                  <stop offset="50%" stopColor="#A7C975" stopOpacity="0.65" />
+                  <stop offset="100%" stopColor="#83A653" stopOpacity="0.18" />
                 </linearGradient>
               </defs>
-              {/* Banda semicircular fina y elegante (medialuna) */}
+              {/* Halo sutil de profundidad */}
               <path
-                d={`M ${padX - 14} ${baseY} A ${radiusX + 14} ${radiusY + 14} 0 0 1 ${padX + radiusX * 2 + 14} ${baseY} L ${padX + radiusX * 2 - 22} ${baseY} A ${radiusX - 22} ${Math.max(48, radiusY - 22)} 0 0 0 ${padX + 22} ${baseY} Z`}
-                fill={`url(#crescent-${m.key})`}
-                stroke="rgba(167, 201, 117, 0.38)"
-                strokeWidth="1.2"
+                d={`M ${padX} ${baseY} A ${radiusX} ${radiusY} 0 0 1 ${padX + radiusX * 2} ${baseY} Z`}
+                fill={`url(#crescent-glow-${m.key})`}
+              />
+              {/* Línea guía curva fina conectando los nodos */}
+              <path
+                d={`M ${padX} ${baseY} A ${radiusX} ${radiusY} 0 0 1 ${padX + radiusX * 2} ${baseY}`}
+                fill="none"
+                stroke={`url(#crescent-stroke-${m.key})`}
+                strokeWidth="2"
+                strokeLinecap="round"
               />
             </svg>
 
-            {/* Título central sutil dentro de la concavidad de la medialuna */}
+            {/* Título central sutil pegado al dock */}
             <div
-              className="absolute left-1/2 -translate-x-1/2 bottom-3 px-3 py-1 rounded-full bg-[#142119]/92 border border-[#83A653]/45 text-[10px] font-mono font-bold text-[#A7C975] whitespace-nowrap shadow-md pointer-events-none"
+              className="absolute left-1/2 -translate-x-1/2 bottom-1.5 px-2.5 py-0.5 rounded-full bg-[#142119]/90 border border-[#83A653]/40 text-[10px] font-mono font-bold text-[#A7C975] whitespace-nowrap shadow-sm pointer-events-none"
             >
               {m.title}
             </div>
@@ -347,11 +358,11 @@ export const FloatingDockNav: React.FC<Props> = ({
                     left: `${cx}px`,
                     top: `${cy}px`,
                     transform: 'translate(-50%, -50%)',
-                    animationDelay: `${idx * 22}ms`,
+                    animationDelay: `${idx * 18}ms`,
                   }}
-                  className={`absolute flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap border shadow-lg transition-all duration-150 hover:scale-110 hover:z-20 animate-in fade-in zoom-in-75 ${
+                  className={`absolute flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap border shadow-md backdrop-blur-md transition-all duration-150 hover:scale-105 hover:z-20 animate-in fade-in zoom-in-75 ${
                     isSubActive
-                      ? 'bg-[#83A653] text-white border-[#C5E09B] shadow-[0_4px_16px_rgba(131,166,83,0.65)]'
+                      ? 'bg-[#83A653] text-white border-[#C5E09B] shadow-[0_4px_14px_rgba(131,166,83,0.6)]'
                       : 'bg-[#1D2F24]/95 text-white border-white/20 hover:bg-[#83A653] hover:border-[#C5E09B]'
                   }`}
                 >
