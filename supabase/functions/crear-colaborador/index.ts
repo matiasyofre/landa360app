@@ -101,25 +101,49 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    // 3. Verificar que el solicitante pertenece al establecimiento (seguridad multi-tenant)
+    // 3. Verificar que el solicitante pertenece al establecimiento y tiene rol administrador (seguridad multi-tenant + RBAC)
     const metaTenantId = caller.user_metadata?.tenant_id;
-    let perteneceAlTenant = metaTenantId === tenantId;
+    const { data: membership } = await supabaseAdmin
+      .from('usuarios')
+      .select('id, rol_id')
+      .eq('tenant_id', tenantId)
+      .eq('id', caller.id)
+      .maybeSingle();
 
-    if (!perteneceAlTenant) {
-      const { data: membership } = await supabaseAdmin
-        .from('usuarios')
-        .select('id')
-        .eq('tenant_id', tenantId)
-        .eq('id', caller.id)
-        .maybeSingle();
-      perteneceAlTenant = Boolean(membership);
-    }
+    const perteneceAlTenant = metaTenantId === tenantId || Boolean(membership);
 
     if (!perteneceAlTenant) {
       return jsonResponse(
         { ok: false, error: 'No tenés permisos para dar de alta colaboradores en este establecimiento.' },
         403
       );
+    }
+
+    // Si el solicitante tiene un rol asignado en public.usuarios, validar que sea Dueño/Administrador o tenga fn_1_2_usuarios
+    if (membership?.rol_id) {
+      const { data: callerRol } = await supabaseAdmin
+        .from('roles')
+        .select('nombre')
+        .eq('id', membership.rol_id)
+        .maybeSingle();
+      const nombreRol = (callerRol?.nombre || '').toLowerCase();
+      const esAdminPorNombre = nombreRol.includes('dueño') || nombreRol.includes('administrador');
+
+      if (!esAdminPorNombre) {
+        const { data: perm } = await supabaseAdmin
+          .from('rol_funciones')
+          .select('funcion_id')
+          .eq('rol_id', membership.rol_id)
+          .eq('funcion_id', 'fn_1_2_usuarios')
+          .maybeSingle();
+
+        if (!perm) {
+          return jsonResponse(
+            { ok: false, error: 'Solo un Administrador puede dar de alta colaboradores en el establecimiento.' },
+            403
+          );
+        }
+      }
     }
 
     // 4. Obtener snapshot del tenant (para user_metadata) y verificar rol perteneciente al tenant

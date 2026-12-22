@@ -32,7 +32,8 @@ export interface Colaborador {
 }
 
 export function ColaboradoresManager() {
-  const { tenant, roles, user } = useAuth();
+  const { tenant, roles, user, esAdmin, funcionesActivas } = useAuth();
+  const puedeGestionarColaboradores = esAdmin || funcionesActivas.includes('fn_1_2_usuarios');
   const [colaboradores, setColaboradores] = useState<Colaborador[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [modalOpen, setModalOpen] = useState<boolean>(false);
@@ -278,13 +279,20 @@ export function ColaboradoresManager() {
           </p>
         </div>
 
-        <button
-          onClick={() => setModalOpen(true)}
-          className="flex items-center gap-2 px-4 py-2 rounded-xl bg-campo-verde hover:bg-campo-oliva text-white font-bold text-xs uppercase tracking-wider font-mono transition-all shadow-sm self-start sm:self-auto shrink-0"
-        >
-          <UserPlus className="w-4 h-4" />
-          <span>Invitar Colaborador</span>
-        </button>
+        {puedeGestionarColaboradores ? (
+          <button
+            onClick={() => setModalOpen(true)}
+            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-campo-verde hover:bg-campo-oliva text-white font-bold text-xs uppercase tracking-wider font-mono transition-all shadow-sm self-start sm:self-auto shrink-0"
+          >
+            <UserPlus className="w-4 h-4" />
+            <span>Invitar Colaborador</span>
+          </button>
+        ) : (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-campo-arena text-campo-muted border border-campo-borde text-[11px] font-mono font-semibold self-start sm:self-auto shrink-0">
+            <Shield className="w-3.5 h-3.5" />
+            <span>Solo lectura (Rol Operativo)</span>
+          </span>
+        )}
       </div>
 
       {/* Feedback Alert */}
@@ -417,9 +425,11 @@ export function ColaboradoresManager() {
                       )}
                     </td>
                     <td className="py-3 px-4 text-right">
-                      {c.id !== 'usr_owner' &&
+                      {puedeGestionarColaboradores &&
+                        c.id !== 'usr_owner' &&
                         c.id !== user?.id &&
-                        c.email.toLowerCase() !== (user?.email || '').toLowerCase() && (
+                        c.email.toLowerCase() !== (user?.email || '').toLowerCase() &&
+                        !(c.rolNombre || '').toLowerCase().includes('dueño') && (
                         <button
                           onClick={() => handleEliminar(c.id, c.nombreCompleto)}
                           title="Desvincular del campo"
@@ -454,11 +464,13 @@ export function ColaboradoresManager() {
               </button>
             </div>
 
-            <form onSubmit={handleInvitar} className="space-y-3">
+            <form onSubmit={handleInvitar} autoComplete="off" className="space-y-3">
               <div className="space-y-1">
                 <label className="text-xs font-medium text-campo-texto">Nombre Completo *</label>
                 <input
                   type="text"
+                  name="colaborador_nombre"
+                  autoComplete="off"
                   value={nombreCompleto}
                   onChange={(e) => setNombreCompleto(e.target.value)}
                   placeholder="Ej. Ing. Martín Gómez"
@@ -473,6 +485,8 @@ export function ColaboradoresManager() {
                   <Mail className="w-4 h-4 text-campo-muted absolute left-3 top-2.5" />
                   <input
                     type="email"
+                    name="colaborador_email"
+                    autoComplete="off"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="martin.gomez@agroempresa.com"
@@ -485,7 +499,9 @@ export function ColaboradoresManager() {
               <div className="space-y-1">
                 <label className="text-xs font-medium text-campo-texto">Teléfono / WhatsApp (Opcional)</label>
                 <input
-                  type="text"
+                  type="tel"
+                  name="colaborador_telefono"
+                  autoComplete="off"
                   value={telefono}
                   onChange={(e) => setTelefono(e.target.value)}
                   placeholder="+54 9 2392 458921"
@@ -499,6 +515,8 @@ export function ColaboradoresManager() {
                   <KeyRound className="w-4 h-4 text-campo-muted absolute left-3 top-2.5" />
                   <input
                     type={showPassword ? 'text' : 'password'}
+                    name="colaborador_nueva_clave"
+                    autoComplete="new-password"
                     value={passwordInicial}
                     onChange={(e) => setPasswordInicial(e.target.value)}
                     placeholder="Dejar vacío para generar clave segura automática"
