@@ -295,20 +295,20 @@ export const FloatingDockNav: React.FC<Props> = ({
               marginBottom: '-4px', // puente invisible pegado al botón para no perder el hover
             }}
           >
-            {/* Domo semicircular con fondo oscuro semi-opaco hasta la barra del dock (evita ruido visual de fondo) */}
+            {/* Domo semicircular con fondo verde salvia semi-opaco hasta la barra del dock */}
             <svg
               viewBox={`0 0 ${boxW} ${boxH}`}
-              className="absolute inset-0 w-full h-full pointer-events-none drop-shadow-[0_-10px_24px_rgba(16,28,21,0.45)]"
+              className="absolute inset-0 w-full h-full pointer-events-none drop-shadow-[0_-8px_20px_rgba(20,34,26,0.32)]"
             >
               <defs>
                 <linearGradient id={`crescent-dome-${m.key}`} x1="0%" y1="0%" x2="0%" y2="100%">
-                  <stop offset="0%" stopColor="#1E3025" stopOpacity="0.93" />
-                  <stop offset="100%" stopColor="#142119" stopOpacity="0.96" />
+                  <stop offset="0%" stopColor="#3B5444" stopOpacity="0.86" />
+                  <stop offset="100%" stopColor="#2B4033" stopOpacity="0.90" />
                 </linearGradient>
                 <linearGradient id={`crescent-stroke-${m.key}`} x1="0%" y1="100%" x2="100%" y2="0%">
-                  <stop offset="0%" stopColor="#83A653" stopOpacity="0.28" />
-                  <stop offset="50%" stopColor="#A7C975" stopOpacity="0.72" />
-                  <stop offset="100%" stopColor="#83A653" stopOpacity="0.28" />
+                  <stop offset="0%" stopColor="#A7C975" stopOpacity="0.35" />
+                  <stop offset="50%" stopColor="#C5E09B" stopOpacity="0.78" />
+                  <stop offset="100%" stopColor="#A7C975" stopOpacity="0.35" />
                 </linearGradient>
               </defs>
               {/* Fondo domo relleno desde el arco hasta la barra del dock */}
@@ -322,19 +322,12 @@ export const FloatingDockNav: React.FC<Props> = ({
               <path
                 d={`M ${padX} ${baseY} A ${radiusX} ${radiusY} 0 0 1 ${padX + radiusX * 2} ${baseY}`}
                 fill="none"
-                stroke="rgba(167, 201, 117, 0.25)"
+                stroke="rgba(197, 224, 155, 0.30)"
                 strokeWidth="1.2"
                 strokeDasharray="3 4"
                 strokeLinecap="round"
               />
             </svg>
-
-            {/* Título central sutil pegado al dock */}
-            <div
-              className="absolute left-1/2 -translate-x-1/2 bottom-1.5 px-2.5 py-0.5 rounded-full bg-[#142119]/90 border border-[#83A653]/40 text-[10px] font-mono font-bold text-[#A7C975] whitespace-nowrap shadow-sm pointer-events-none"
-            >
-              {m.title}
-            </div>
 
             {/* Pétalos / Nodos radiales de cada función */}
             {m.subItems.map((sub, idx) => {
