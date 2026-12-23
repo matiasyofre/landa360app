@@ -313,29 +313,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           const plantillas = ROLES_PREDETERMINADOS(tenant.id);
           const rolesNormalizados: Rol[] = [];
           for (const r of dbRoles) {
-            if (r.esSistema && r.funcionesIds.length === 0) {
-              const match = plantillas.find(
-                (p) => p.nombre.toLowerCase() === r.nombre.toLowerCase()
+            const esDuenoSistema =
+              r.esSistema &&
+              (r.nombre.toLowerCase().includes('dueño') || r.nombre.toLowerCase().includes('administrador'));
+            const match = r.esSistema
+              ? plantillas.find((p) => p.nombre.toLowerCase() === r.nombre.toLowerCase())
+              : undefined;
+            const necesitaReparacion =
+              Boolean(match) &&
+              (r.funcionesIds.length === 0 || (esDuenoSistema && r.funcionesIds.length < (match?.funcionesIds.length || 0)));
+
+            if (necesitaReparacion && match) {
+              const okPersist = await rbacService.actualizarFuncionesDeRol(
+                tenant.id,
+                r.id,
+                match.funcionesIds
               );
-              if (match) {
-                const okPersist = await rbacService.actualizarFuncionesDeRol(
-                  tenant.id,
-                  r.id,
-                  match.funcionesIds
+              if (okPersist) {
+                const reloaded = await rbacService.obtenerRoles(tenant.id);
+                const updated = reloaded.find((item) => item.id === r.id);
+                rolesNormalizados.push(
+                  updated && updated.funcionesIds.length > 0
+                    ? updated
+                    : { ...r, funcionesIds: match.funcionesIds }
                 );
-                if (okPersist) {
-                  const reloaded = await rbacService.obtenerRoles(tenant.id);
-                  const updated = reloaded.find((item) => item.id === r.id);
-                  rolesNormalizados.push(
-                    updated && updated.funcionesIds.length > 0
-                      ? updated
-                      : { ...r, funcionesIds: match.funcionesIds }
-                  );
-                  continue;
-                }
-                rolesNormalizados.push({ ...r, funcionesIds: match.funcionesIds });
                 continue;
               }
+              rolesNormalizados.push({ ...r, funcionesIds: match.funcionesIds });
+              continue;
             }
             rolesNormalizados.push(r);
           }
