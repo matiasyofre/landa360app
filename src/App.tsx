@@ -18,6 +18,7 @@ import { LockScreen } from './modules/m1_nucleo/LockScreen';
 import { useInactivityLock } from './hooks/useInactivityLock';
 import { FloatingDockNav, NavModuleKey } from './components/FloatingDockNav';
 import { ModuleHeaderNav } from './components/ModuleHeaderNav';
+import { PermisoRestringidoCard } from './components/PermisoRestringidoCard';
 import {
   Building2,
   ShieldCheck,
@@ -54,7 +55,7 @@ const ENABLED_MODULES = resolveEnabledModules();
 const isModuleEnabled = (m: ModuleKey) => ENABLED_MODULES.includes(m);
 
 function DashboardView() {
-  const { user, setUser, tenant, rolActivo, esAdmin, cambiarRolActivo, puedeVerPrecios, isTenantLoading, logout } = useAuth();
+  const { user, setUser, tenant, rolActivo, esAdmin, funcionesActivas, cambiarRolActivo, puedeVerPrecios, isTenantLoading, logout } = useAuth();
   const [showWizard, setShowWizard] = useState(false);
   const [bentoOpen, setBentoOpen] = useState(false);
   const [moduloActivo, setModuloActivo] = useState<ModuleKey>(
@@ -308,13 +309,53 @@ function DashboardView() {
                 },
               ]}
             >
-              {/* Vistas Módulo 1 */}
+              {/* Vistas Módulo 1 (controladas dinámicamente por permisos RBAC) */}
               {activeTab === 'colaboradores' && <ColaboradoresManager />}
               {activeTab === 'roles' && <RolesManager enabledModules={ENABLED_MODULES} />}
-              {activeTab === 'auditoria' && <AuditLogViewer />}
-              {activeTab === 'respaldo' && <ExportBackupButton />}
-              {activeTab === 'parametros_agricolas' && <CultivosParamManager />}
-              {activeTab === 'parametros_generales' && <ParametrosGeneralesManager />}
+              {activeTab === 'auditoria' && (
+                esAdmin || funcionesActivas.includes('fn_1_4_auditoria') ? (
+                  <AuditLogViewer />
+                ) : (
+                  <PermisoRestringidoCard
+                    codigo="FN-1.4"
+                    titulo="Bitácora de Auditoría Restringida"
+                    descripcion="Tu rol actual no tiene habilitado el permiso FN-1.4 (Bitácora de Auditoría Inmutable)."
+                  />
+                )
+              )}
+              {activeTab === 'respaldo' && (
+                esAdmin || funcionesActivas.includes('fn_1_5_exportacion') ? (
+                  <ExportBackupButton />
+                ) : (
+                  <PermisoRestringidoCard
+                    codigo="FN-1.5"
+                    titulo="Respaldo de Datos Restringido"
+                    descripcion="Tu rol actual no tiene habilitado el permiso FN-1.5 (Respaldo y Descarga de Datos en 1 Clic)."
+                  />
+                )
+              )}
+              {activeTab === 'parametros_agricolas' && (
+                esAdmin || funcionesActivas.includes('fn_2_1_catastro_lotes') ? (
+                  <CultivosParamManager />
+                ) : (
+                  <PermisoRestringidoCard
+                    codigo="FN-2.1"
+                    titulo="Parámetros Agrícolas Restringidos"
+                    descripcion="Tu rol actual no tiene habilitado el permiso FN-2.1 (Catastro de Lotes y Campañas)."
+                  />
+                )
+              )}
+              {activeTab === 'parametros_generales' && (
+                esAdmin || funcionesActivas.includes('fn_3_1_inventario_hacienda') ? (
+                  <ParametrosGeneralesManager />
+                ) : (
+                  <PermisoRestringidoCard
+                    codigo="FN-3.1"
+                    titulo="Parámetros Ganaderos Restringidos"
+                    descripcion="Tu rol actual no tiene habilitado el permiso FN-3.1 (Inventario de Hacienda)."
+                  />
+                )
+              )}
             </ModuleHeaderNav>
           </div>
         )}

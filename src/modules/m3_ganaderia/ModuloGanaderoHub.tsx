@@ -4,7 +4,9 @@
 // ==============================================================================
 
 import React, { useState, useEffect } from 'react';
+import { useAuth } from '../../context/AuthContext';
 import { ModuleHeaderNav } from '../../components/ModuleHeaderNav';
+import { PermisoRestringidoCard } from '../../components/PermisoRestringidoCard';
 import { InventarioRodeosView } from './InventarioRodeosView';
 import { PotrerosCargaView } from './PotrerosCargaView';
 import { IngestaRfidView } from './IngestaRfidView';
@@ -35,6 +37,11 @@ export const ModuloGanaderoHub: React.FC<Props> = ({
   requestedTab,
   requestedTabSeq,
 }) => {
+  const { funcionesActivas } = useAuth();
+  const puedeInventario = funcionesActivas.includes('fn_3_1_inventario_hacienda');
+  const puedePotreros = funcionesActivas.includes('fn_3_2_potreros_ev');
+  const puedeRfidPesadas = funcionesActivas.includes('fn_3_3_pesadas_rfid');
+  const puedeSanidad = funcionesActivas.includes('fn_3_5_alertas_sanitarias');
   const [activeTab, setActiveTab] = useState<
     'inventario' | 'potreros' | 'rfid' | 'ficha' | 'pesadas' | 'sanidad' | 'costos'
   >('inventario');
@@ -95,33 +102,81 @@ export const ModuloGanaderoHub: React.FC<Props> = ({
           },
         ]}
       >
-        {/* RENDERIZADO CONDICIONAL DE LA VISTA SELECCIONADA */}
+        {/* RENDERIZADO CONDICIONAL DE LA VISTA SELECCIONADA (CONTROLADO POR RBAC) */}
         <div className="transition-all duration-200">
           {activeTab === 'inventario' && (
-            <InventarioRodeosView key={refreshKey} onSelectAnimal={irAFicha} onRefresh={triggerRefresh} />
+            puedeInventario ? (
+              <InventarioRodeosView key={refreshKey} onSelectAnimal={irAFicha} onRefresh={triggerRefresh} />
+            ) : (
+              <PermisoRestringidoCard
+                codigo="FN-3.1"
+                titulo="Inventario de Hacienda Restringido"
+                descripcion="Tu rol actual no tiene habilitado el permiso FN-3.1 (Inventario de Hacienda por Rodeo)."
+              />
+            )
           )}
 
           {activeTab === 'potreros' && (
-            <PotrerosCargaView key={refreshKey} onDataChanged={triggerRefresh} />
+            puedePotreros ? (
+              <PotrerosCargaView key={refreshKey} onDataChanged={triggerRefresh} />
+            ) : (
+              <PermisoRestringidoCard
+                codigo="FN-3.2"
+                titulo="Potreros y Carga Ganadera Restringidos"
+                descripcion="Tu rol actual no tiene habilitado el permiso FN-3.2 (Carga Ganadera en Equivalente Vaca EV/ha)."
+              />
+            )
           )}
 
           {activeTab === 'rfid' && (
-            <IngestaRfidView onLecturaConsolidada={triggerRefresh} />
+            puedeRfidPesadas ? (
+              <IngestaRfidView onLecturaConsolidada={triggerRefresh} />
+            ) : (
+              <PermisoRestringidoCard
+                codigo="FN-3.3"
+                titulo="Bastón RFID Restringido"
+                descripcion="Tu rol actual no tiene habilitado el permiso FN-3.3 (Importador de Bastón y Balanza RFID)."
+              />
+            )
           )}
 
           {activeTab === 'ficha' && (
-            <FichaAnimalView
-              animalInicial={animalSeleccionadoFicha}
-              onVolver={() => setActiveTab('inventario')}
-            />
+            puedeInventario ? (
+              <FichaAnimalView
+                animalInicial={animalSeleccionadoFicha}
+                onVolver={() => setActiveTab('inventario')}
+              />
+            ) : (
+              <PermisoRestringidoCard
+                codigo="FN-3.1"
+                titulo="Ficha Individual Restringida"
+                descripcion="Tu rol actual no tiene habilitado el permiso FN-3.1 (Inventario de Hacienda por Rodeo)."
+              />
+            )
           )}
 
           {activeTab === 'pesadas' && (
-            <PesadasGdpView />
+            puedeRfidPesadas ? (
+              <PesadasGdpView />
+            ) : (
+              <PermisoRestringidoCard
+                codigo="FN-3.3"
+                titulo="Pesadas GDP Restringidas"
+                descripcion="Tu rol actual no tiene habilitado el permiso FN-3.3 (Importador de Bastón y Balanza RFID / GDP)."
+              />
+            )
           )}
 
           {activeTab === 'sanidad' && (
-            <PlanSanitarioView />
+            puedeSanidad ? (
+              <PlanSanitarioView />
+            ) : (
+              <PermisoRestringidoCard
+                codigo="FN-3.5"
+                titulo="Plan Sanitario Restringido"
+                descripcion="Tu rol actual no tiene habilitado el permiso FN-3.5 (Alertas Sanitarias y Pérdida de Peso)."
+              />
+            )
           )}
 
           {activeTab === 'costos' && (

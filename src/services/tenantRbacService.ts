@@ -102,6 +102,19 @@ export const tenantService = {
 
 export const rbacService = {
   /**
+   * Obtiene el conjunto de IDs válidos en public.funciones para evitar 409 FK al insertar rol_funciones
+   */
+  async obtenerFuncionesValidasEnBD(): Promise<Set<string> | null> {
+    try {
+      const { data, error } = await supabase.from('funciones').select('id');
+      if (error || !data || data.length === 0) return null;
+      return new Set(data.map((row: { id: string }) => row.id));
+    } catch {
+      return null;
+    }
+  },
+
+  /**
    * Obtiene los roles del tenant con sus funciones asignadas
    */
   async obtenerRoles(tenantId: string): Promise<Rol[]> {
@@ -156,6 +169,7 @@ export const rbacService = {
       const existentes = await this.obtenerRoles(tenantId);
       if (existentes.length > 0) return existentes;
 
+      const validFuncs = await this.obtenerFuncionesValidasEnBD();
       const creados: Rol[] = [];
       for (const p of plantillas) {
         const rolUuid =
@@ -180,8 +194,12 @@ export const rbacService = {
           continue;
         }
 
-        if (p.funcionesIds.length > 0) {
-          const rows = p.funcionesIds.map((fId) => ({
+        const funcsToInsert = validFuncs
+          ? p.funcionesIds.filter((fId) => validFuncs.has(fId))
+          : p.funcionesIds;
+
+        if (funcsToInsert.length > 0) {
+          const rows = funcsToInsert.map((fId) => ({
             rol_id: rol.id,
             funcion_id: fId,
             tenant_id: tenantId
@@ -198,7 +216,7 @@ export const rbacService = {
           nombre: rol.nombre,
           descripcion: rol.descripcion,
           esSistema: rol.es_sistema,
-          funcionesIds: p.funcionesIds
+          funcionesIds: funcsToInsert.length > 0 ? funcsToInsert : p.funcionesIds
         });
       }
 
@@ -234,9 +252,14 @@ export const rbacService = {
 
       if (rolError || !rol) throw rolError;
 
-      // Asignar funciones
-      if (funcionesIds.length > 0) {
-        const rows = funcionesIds.map((fId) => ({
+      // Asignar funciones (filtrando contra public.funciones para evitar 409 FK)
+      const validFuncs = await this.obtenerFuncionesValidasEnBD();
+      const funcsToInsert = validFuncs
+        ? funcionesIds.filter((fId) => validFuncs.has(fId))
+        : funcionesIds;
+
+      if (funcsToInsert.length > 0) {
+        const rows = funcsToInsert.map((fId) => ({
           rol_id: rol.id,
           funcion_id: fId,
           tenant_id: tenantId
@@ -251,7 +274,7 @@ export const rbacService = {
         nombre: rol.nombre,
         descripcion: rol.descripcion,
         esSistema: false,
-        funcionesIds
+        funcionesIds: funcsToInsert
       };
     } catch (err) {
       console.error('Error al crear rol:', err);
@@ -274,9 +297,14 @@ export const rbacService = {
         .eq('rol_id', rolId)
         .eq('tenant_id', tenantId);
 
-      // 2. Insertar nuevas
-      if (nuevasFuncionesIds.length > 0) {
-        const rows = nuevasFuncionesIds.map((fId) => ({
+      // 2. Insertar nuevas (filtrando contra public.funciones para evitar 409 FK)
+      const validFuncs = await this.obtenerFuncionesValidasEnBD();
+      const funcsToInsert = validFuncs
+        ? nuevasFuncionesIds.filter((fId) => validFuncs.has(fId))
+        : nuevasFuncionesIds;
+
+      if (funcsToInsert.length > 0) {
+        const rows = funcsToInsert.map((fId) => ({
           rol_id: rolId,
           funcion_id: fId,
           tenant_id: tenantId

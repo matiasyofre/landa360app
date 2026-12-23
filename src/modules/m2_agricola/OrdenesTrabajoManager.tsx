@@ -6,6 +6,7 @@ import { parametrosService } from '../../services/parametrosService';
 import { camposService, CampoEstablecimiento } from '../../services/camposService';
 import { OrdenTrabajo, Lote, Campana, TipoLabor, OTInsumo, OTLote } from '../../types/agricola';
 import { InsumoGalpon } from '../../types/stock';
+import { PermisoRestringidoCard } from '../../components/PermisoRestringidoCard';
 import {
   Tractor,
   Plus,
@@ -126,10 +127,14 @@ interface LoteDraftOT {
 }
 
 export const OrdenesTrabajoManager: React.FC = () => {
-  const { tenant, rolActivo } = useAuth();
+  const { tenant, rolActivo, funcionesActivas } = useAuth();
   const tenantId = tenant?.id || 'demo-tenant-id';
 
-  const puedeVerPrecios = rolActivo?.funcionesIds.includes('fn_1_3_privacidad_precios') ?? false;
+  const puedeVerPrecios = funcionesActivas.includes('fn_1_3_privacidad_precios');
+  const puedePrescribirOT = funcionesActivas.includes('fn_2_3_receta_labor');
+  const puedeEmitirOT = funcionesActivas.includes('fn_2_4_emision_ot') || puedePrescribirOT;
+  const puedeCerrarLabor = funcionesActivas.includes('fn_2_5_cierre_labor');
+  const tieneAccesoOTs = puedePrescribirOT || puedeEmitirOT || puedeCerrarLabor;
   const tiposLaborDisponibles = parametrosService.getTiposLabor();
 
   const [ots, setOts] = useState<OrdenTrabajo[]>([]);
@@ -408,6 +413,16 @@ export const OrdenesTrabajoManager: React.FC = () => {
     return matchEstado && matchCampo;
   });
 
+  if (!tieneAccesoOTs) {
+    return (
+      <PermisoRestringidoCard
+        codigo="FN-2.3 / FN-2.4 / FN-2.5"
+        titulo="Órdenes de Trabajo Restringidas"
+        descripcion={`Tu rol actual (${rolActivo?.nombre || 'Operativo'}) no tiene habilitados los permisos de prescripción, emisión ni cierre de Órdenes de Trabajo. Solicitá al Administrador activarlos en Configuración → Roles y Permisos.`}
+      />
+    );
+  }
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -444,13 +459,15 @@ export const OrdenesTrabajoManager: React.FC = () => {
             </select>
           </div>
 
-          <button
-            onClick={handleAbrirNuevaOT}
-            className="px-4 py-2 text-xs font-bold bg-campo-verde hover:bg-campo-oliva text-white rounded-xl shadow-sm flex items-center gap-2 transition-colors"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Nueva Prescripción / OT</span>
-          </button>
+          {puedePrescribirOT && (
+            <button
+              onClick={handleAbrirNuevaOT}
+              className="px-4 py-2 text-xs font-bold bg-campo-verde hover:bg-campo-oliva text-white rounded-xl shadow-sm flex items-center gap-2 transition-colors"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Nueva Prescripción / OT</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -570,26 +587,32 @@ export const OrdenesTrabajoManager: React.FC = () => {
 
             {/* Acciones */}
             <div className="mt-4 pt-3 border-t border-campo-borde flex items-center justify-between gap-2">
-              <button
-                onClick={() => {
-                  setOtSeleccionada(ot);
-                  setModalDetalleOpen(true);
-                }}
-                className="px-3 py-1.5 text-xs font-semibold text-campo-texto hover:bg-campo-arena border border-campo-borde rounded-lg flex items-center gap-1.5 transition-colors"
-                title="Ver y emitir OT formal para el contratista"
-              >
-                <Printer className="w-3.5 h-3.5 text-campo-oliva" />
-                <span>Emitir OT</span>
-              </button>
+              {puedeEmitirOT ? (
+                <button
+                  onClick={() => {
+                    setOtSeleccionada(ot);
+                    setModalDetalleOpen(true);
+                  }}
+                  className="px-3 py-1.5 text-xs font-semibold text-campo-texto hover:bg-campo-arena border border-campo-borde rounded-lg flex items-center gap-1.5 transition-colors"
+                  title="Ver y emitir OT formal para el contratista"
+                >
+                  <Printer className="w-3.5 h-3.5 text-campo-oliva" />
+                  <span>Emitir OT</span>
+                </button>
+              ) : <div />}
 
               {ot.estado !== 'completada' ? (
-                <button
-                  onClick={() => handleAbrirCierre(ot)}
-                  className="px-3 py-1.5 text-xs font-bold bg-campo-verde hover:bg-campo-oliva text-white rounded-lg flex items-center gap-1.5 transition-colors shadow-xs"
-                >
-                  <CheckCircle className="w-3.5 h-3.5" />
-                  <span>Cerrar Labor</span>
-                </button>
+                puedeCerrarLabor ? (
+                  <button
+                    onClick={() => handleAbrirCierre(ot)}
+                    className="px-3 py-1.5 text-xs font-bold bg-campo-verde hover:bg-campo-oliva text-white rounded-lg flex items-center gap-1.5 transition-colors shadow-xs"
+                  >
+                    <CheckCircle className="w-3.5 h-3.5" />
+                    <span>Cerrar Labor</span>
+                  </button>
+                ) : (
+                  <span className="text-[11px] text-campo-muted font-mono">Pendiente</span>
+                )
               ) : (
                 <span className="text-xs text-campo-verde font-bold flex items-center gap-1">
                   <FileCheck className="w-4 h-4" />
@@ -608,12 +631,14 @@ export const OrdenesTrabajoManager: React.FC = () => {
           <p className="text-xs text-campo-muted mt-1">
             Creá la primera prescripción técnica con recetas por lote y cálculo automático de requerimientos totales.
           </p>
-          <button
-            onClick={handleAbrirNuevaOT}
-            className="mt-3 px-4 py-2 text-xs font-bold bg-campo-verde text-white rounded-xl shadow-sm"
-          >
-            Nueva Prescripción Técnica
-          </button>
+          {puedePrescribirOT && (
+            <button
+              onClick={handleAbrirNuevaOT}
+              className="mt-3 px-4 py-2 text-xs font-bold bg-campo-verde text-white rounded-xl shadow-sm"
+            >
+              Nueva Prescripción Técnica
+            </button>
+          )}
         </div>
       )}
 
@@ -759,7 +784,17 @@ export const OrdenesTrabajoManager: React.FC = () => {
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-28 overflow-y-auto p-2 bg-campo-blanco border border-campo-borde rounded-xl">
                     {lotesDisponiblesParaCampo.map((lote) => {
                       const selected = lotesDraft.some((d) => d.loteId === lote.id);
-                      return (
+                      if (!tieneAccesoOTs) {
+    return (
+      <PermisoRestringidoCard
+        codigo="FN-2.3 / FN-2.4 / FN-2.5"
+        titulo="Órdenes de Trabajo Restringidas"
+        descripcion={`Tu rol actual (${rolActivo?.nombre || 'Operativo'}) no tiene habilitados los permisos de prescripción, emisión ni cierre de Órdenes de Trabajo. Solicitá al Administrador activarlos en Configuración → Roles y Permisos.`}
+      />
+    );
+  }
+
+  return (
                         <button
                           type="button"
                           key={lote.id}
@@ -859,7 +894,17 @@ export const OrdenesTrabajoManager: React.FC = () => {
                         </div>
                         {bloque.insumos.map((ins, iIdx) => {
                           const calc = calcularTotalInsumo(ins.dosisHa, ins.unidad, bloque.superficieAplicarHa);
-                          return (
+                          if (!tieneAccesoOTs) {
+    return (
+      <PermisoRestringidoCard
+        codigo="FN-2.3 / FN-2.4 / FN-2.5"
+        titulo="Órdenes de Trabajo Restringidas"
+        descripcion={`Tu rol actual (${rolActivo?.nombre || 'Operativo'}) no tiene habilitados los permisos de prescripción, emisión ni cierre de Órdenes de Trabajo. Solicitá al Administrador activarlos en Configuración → Roles y Permisos.`}
+      />
+    );
+  }
+
+  return (
                             <div key={iIdx} className="grid grid-cols-12 gap-2 items-center text-xs">
                               <div className="col-span-5">
                                 {insumosEnStock.length > 0 ? (
@@ -1293,7 +1338,17 @@ export const OrdenesTrabajoManager: React.FC = () => {
                 </h4>
                 {otSeleccionada.lotes.map((l, idx) => {
                   const insumosLote = l.insumos && l.insumos.length > 0 ? l.insumos : otSeleccionada.insumos;
-                  return (
+                  if (!tieneAccesoOTs) {
+    return (
+      <PermisoRestringidoCard
+        codigo="FN-2.3 / FN-2.4 / FN-2.5"
+        titulo="Órdenes de Trabajo Restringidas"
+        descripcion={`Tu rol actual (${rolActivo?.nombre || 'Operativo'}) no tiene habilitados los permisos de prescripción, emisión ni cierre de Órdenes de Trabajo. Solicitá al Administrador activarlos en Configuración → Roles y Permisos.`}
+      />
+    );
+  }
+
+  return (
                     <div key={idx} className="border border-campo-borde rounded-xl overflow-hidden bg-campo-card">
                       <div className="px-3 py-2 bg-campo-arena/50 border-b border-campo-borde flex items-center justify-between">
                         <span className="font-bold text-campo-bosque">
