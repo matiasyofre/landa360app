@@ -163,7 +163,7 @@ interface Props {
   moduloActivo: NavModuleKey;
   activeSubTab?: string;
   onSelectModulo: (mod: NavModuleKey, subTabId?: string) => void;
-  onOpenWizard: () => void;
+  onOpenWizard?: () => void;
   tenantName: string;
   bentoOpen: boolean;
   onToggleBento: (open: boolean) => void;
@@ -594,17 +594,19 @@ export const FloatingDockNav: React.FC<Props> = ({
               <span className="text-[11px] text-[#74796D]">
                 Tip: pasá el cursor sobre cualquier módulo del dock inferior para abrir la medialuna de accesos rápidos.
               </span>
-              <button
-                type="button"
-                onClick={() => {
-                  onToggleBento(false);
-                  onOpenWizard();
-                }}
-                className="px-4 py-2 rounded-xl text-xs font-bold text-[#24382C] bg-[#E9E5D9] hover:bg-[#83A653] hover:text-white transition-colors flex items-center gap-1.5"
-              >
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>Asistente "Armá tu campo" (FN-1.6)</span>
-              </button>
+              {onOpenWizard && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onToggleBento(false);
+                    onOpenWizard();
+                  }}
+                  className="px-4 py-2 rounded-xl text-xs font-bold text-[#24382C] bg-[#E9E5D9] hover:bg-[#83A653] hover:text-white transition-colors flex items-center gap-1.5"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Asistente "Armá tu campo" (FN-1.6)</span>
+                </button>
+              )}
             </div>
           </div>
         </div>

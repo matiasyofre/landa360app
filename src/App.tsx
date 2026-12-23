@@ -58,6 +58,12 @@ const isModuleEnabled = (mod: ModuleKey) => ENABLED_MODULES.includes(mod);
 
 function DashboardView() {
   const { user, setUser, tenant, rolActivo, esAdmin, funcionesActivas, cambiarRolActivo, puedeVerPrecios, isTenantLoading, logout } = useAuth();
+  const puedeVerConfiguracion =
+    esAdmin ||
+    funcionesActivas.includes('fn_1_2_usuarios') ||
+    funcionesActivas.includes('fn_1_4_auditoria') ||
+    funcionesActivas.includes('fn_1_5_exportacion');
+  const visibleModules = ENABLED_MODULES.filter((m) => (m === 'M1' ? puedeVerConfiguracion : true));
   const [showWizard, setShowWizard] = useState(false);
   const [moduloActivo, setModuloActivo] = useState<ModuleKey>(
     ENABLED_MODULES[ENABLED_MODULES.length - 1] ?? 'M1'
@@ -85,9 +91,17 @@ function DashboardView() {
     return () => window.removeEventListener('landa360:campos-updated', recalcularSuperficie);
   }, [tenant]);
 
+  useEffect(() => {
+    if (moduloActivo === 'M1' && !puedeVerConfiguracion) {
+      const fallbackMod = visibleModules[visibleModules.length - 1] ?? 'M3';
+      setModuloActivo(fallbackMod);
+    }
+  }, [moduloActivo, puedeVerConfiguracion, visibleModules]);
+
   const handleSelectModulo = (mod: NavModuleKey, subTabId?: string) => {
     const targetMod = mod as ModuleKey;
     if (!isModuleEnabled(targetMod)) return;
+    if (targetMod === 'M1' && !puedeVerConfiguracion) return;
     setModuloActivo(targetMod);
     if (subTabId) {
       if (targetMod === 'M1') {
@@ -248,7 +262,7 @@ function DashboardView() {
         {/* ================================================================== */}
         {/* VISTAS DEL MÓDULO 1: CONFIGURACIÓN                                 */}
         {/* ================================================================== */}
-        {isModuleEnabled('M1') && moduloActivo === 'M1' && (
+        {isModuleEnabled('M1') && moduloActivo === 'M1' && puedeVerConfiguracion && (
           <ModuleHeaderNav
             icon={Settings}
             title="Configuración"
@@ -353,11 +367,11 @@ function DashboardView() {
 
       {/* Isla Flotante Glassmorphic + Bento Launcher 360° */}
       <FloatingDockNav
-        enabledModules={ENABLED_MODULES}
+        enabledModules={visibleModules}
         moduloActivo={moduloActivo}
         activeSubTab={moduloActivo === 'M1' ? activeTab : navRequest.mod === moduloActivo ? navRequest.tab : undefined}
         onSelectModulo={handleSelectModulo}
-        onOpenWizard={() => setShowWizard(true)}
+        onOpenWizard={esAdmin ? () => setShowWizard(true) : undefined}
         tenantName={tenant.nombreFantasia}
         bentoOpen={bentoOpen}
         onToggleBento={setBentoOpen}
