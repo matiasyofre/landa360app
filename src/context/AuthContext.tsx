@@ -112,23 +112,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Inicializa en null para forzar la pantalla de Login siempre si no hay sesión real de Supabase
   const [user, setUser] = useState<UserSession | null>(null);
 
-  const [tenant, setTenantState] = useState<TenantRecord | null>(() => {
-    const saved = localStorage.getItem('landa360_active_tenant') || localStorage.getItem('campo360_active_tenant');
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        if (parsed && parsed.id && !isValidUUID(parsed.id)) {
-          // Migrar IDs locales legacy (ej. tenant_17...) a un UUID compatible con PostgreSQL
-          parsed.id = (typeof crypto !== 'undefined' && crypto.randomUUID)
-            ? crypto.randomUUID()
-            : '00000000-0000-4000-8000-000000000001';
-          localStorage.setItem('landa360_active_tenant', JSON.stringify(parsed));
-        }
-        return parsed;
-      } catch { return null; }
-    }
-    return null;
-  });
+  // Inicializa en null para resolver siempre el establecimiento real del usuario autenticado
+  // (evita cargar un campo viejo/ajeno guardado en localStorage de otra sesión o PWA previa)
+  const [tenant, setTenantState] = useState<TenantRecord | null>(null);
 
   const [roles, setRoles] = useState<Rol[]>([]);
   const [rolActivoId, setRolActivoId] = useState<string>('rol_dueno');
@@ -150,7 +136,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         } else {
           // Si no hay sesión real activa en Supabase, forzar null y limpiar almacenamiento previo
           setUser(null);
+          setTenantState(null);
           localStorage.removeItem('landa360_active_user');
+          localStorage.removeItem('landa360_active_tenant');
+          localStorage.removeItem('campo360_active_tenant');
         }
       } catch (err) {
         console.warn('Error al verificar sesión de Supabase:', err);
@@ -181,21 +170,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  // Persistir usuario activo y recuperar automáticamente el establecimiento ya registrado (sin reabrir Onboarding)
+  // Persistir usuario activo y recuperar SIEMPRE desde Supabase el establecimiento del usuario actual
   useEffect(() => {
     if (!user) {
       localStorage.removeItem('landa360_active_user');
+      localStorage.removeItem('landa360_active_tenant');
+      localStorage.removeItem('campo360_active_tenant');
+      setTenantState(null);
       setIsTenantLoading(false);
       return;
     }
 
     localStorage.setItem('landa360_active_user', JSON.stringify(user));
-
-    // Si ya hay un tenant cargado en memoria, no hace falta buscarlo
-    if (tenant) {
-      setIsTenantLoading(false);
-      return;
-    }
 
     let cancelled = false;
 
@@ -204,6 +190,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // para que ganaderiaService / agricolaService lean el tenantId real en el primer render post-login.
       try {
         localStorage.setItem('landa360_active_tenant', JSON.stringify(resolved));
+        localStorage.setItem(`landa360_tenant_user_${user.id}`, JSON.stringify(resolved));
       } catch {}
       setTenantState(resolved);
     };
@@ -259,25 +246,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           }
         }
 
-        // 3. Fallback caché persistente local por usuario/email (sobrevive al logout)
-        const cachedRaw =
-          localStorage.getItem(`landa360_tenant_user_${user.id}`) ||
-          (emailKey ? localStorage.getItem(`landa360_tenant_email_${emailKey}`) : null);
-        if (cachedRaw) {
-          try {
-            const parsed = JSON.parse(cachedRaw) as TenantRecord;
-            if (!cancelled && parsed?.id) {
-              aplicarTenantSincrono(parsed);
-              supabase.auth.updateUser({ data: { tenant_id: parsed.id, tenant_snapshot: parsed } }).catch(() => {});
-              setIsTenantLoading(false);
-              return;
-            }
-          } catch {}
+        // Si no tiene vínculo en Supabase (ni metadata ni tabla usuarios), limpiar tenant para ir a Onboarding
+        if (!cancelled) {
+          setTenantState(null);
+          localStorage.removeItem('landa360_active_tenant');
+          localStorage.removeItem('campo360_active_tenant');
         }
-
-        // Seguridad Multi-Tenant (FN-1.1): si el usuario autenticado no tiene tenant vinculado en
-        // user_metadata, public.usuarios ni caché propia, NO cargar tenants globales de terceros;
-        // dejar tenant en null para iniciar el Asistente "Armá tu campo" (Onboarding).
       } catch (err) {
         console.warn('Error al recuperar establecimiento del usuario:', err);
         // Intentar caché local por usuario en modo offline
@@ -299,7 +273,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [user]);
+  }, [user?.id]);
 
   // Inicializar o sincronizar roles del tenant
   const recargarRoles = async () => {
@@ -508,6 +482,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setRolActivoId('rol_dueno');
     localStorage.removeItem('landa360_active_user');
     localStorage.removeItem('landa360_active_tenant');
+    localStorage.removeItem('campo360_active_tenant');
     sessionStorage.removeItem('landa360_session_locked');
   };
 
