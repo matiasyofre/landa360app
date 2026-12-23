@@ -18,14 +18,12 @@ import {
 } from 'lucide-react';
 
 export const LotesCatastroView: React.FC = () => {
-  const { tenant, rolActivo } = useAuth();
+  const { tenant, funcionesActivas } = useAuth();
   const tenantId = tenant?.id || 'demo-tenant-id';
 
-  // Control de Permisos RBAC: Dueño / Agrónomo = Edición; Capataz = Solo Lectura
-  const puedeEditar = rolActivo?.nombre.toLowerCase().includes('dueño') || 
-                      rolActivo?.nombre.toLowerCase().includes('agrónomo') || 
-                      rolActivo?.nombre.toLowerCase().includes('administrador') ||
-                      rolActivo?.funcionesIds.includes('fn_2_1_catastro_lotes');
+  // Control estricto de Permisos RBAC (FN-2.1 Catastro y FN-2.2 Importador KML)
+  const puedeEditar = funcionesActivas.includes('fn_2_1_catastro_lotes');
+  const puedeImportarKml = funcionesActivas.includes('fn_2_2_importador_kml');
 
   const [lotes, setLotes] = useState<Lote[]>([]);
   const [cultivos, setCultivos] = useState<Cultivo[]>([]);
@@ -367,36 +365,36 @@ export const LotesCatastroView: React.FC = () => {
             </select>
           </div>
 
-          {puedeEditar && (
-            <>
-              <button
-                onClick={() => setModalKmlOpen(true)}
-                className="px-4 py-2 text-xs font-bold bg-campo-bosque hover:bg-campo-oliva text-white rounded-xl shadow-sm flex items-center gap-1.5 transition-colors"
-                title="Arrastrar KML de Google Earth"
-              >
-                <Upload className="w-4 h-4 text-campo-verde" />
-                <span>Importar KML / KMZ</span>
-              </button>
+          {puedeImportarKml && (
+            <button
+              onClick={() => setModalKmlOpen(true)}
+              className="px-4 py-2 text-xs font-bold bg-campo-bosque hover:bg-campo-oliva text-white rounded-xl shadow-sm flex items-center gap-1.5 transition-colors"
+              title="Arrastrar KML de Google Earth"
+            >
+              <Upload className="w-4 h-4 text-campo-verde" />
+              <span>Importar KML / KMZ</span>
+            </button>
+          )}
 
-              <button
-                onClick={() => {
-                  setLoteEnEdicion(null);
-                  setFormLote({
-                    nombre: '',
-                    campoId: filtroCampoId !== 'todos' ? filtroCampoId : (campos[0]?.id || ''),
-                    superficieHa: 0,
-                    cultivoId: cultivos[0]?.id || '',
-                    aptitud: 'agricola',
-                    notas: ''
-                  });
-                  setModalLoteManualOpen(true);
-                }}
-                className="px-4 py-2 text-xs font-bold bg-campo-verde hover:bg-campo-oliva text-white rounded-xl shadow-sm flex items-center gap-1.5 transition-colors"
-              >
+          {puedeEditar && (
+            <button
+              onClick={() => {
+                setLoteEnEdicion(null);
+                setFormLote({
+                  nombre: '',
+                  campoId: filtroCampoId !== 'todos' ? filtroCampoId : (campos[0]?.id || ''),
+                  superficieHa: 0,
+                  cultivoId: cultivos[0]?.id || '',
+                  aptitud: 'agricola',
+                  notas: ''
+                });
+                setModalLoteManualOpen(true);
+              }}
+              className="px-4 py-2 text-xs font-bold bg-campo-verde hover:bg-campo-oliva text-white rounded-xl shadow-sm flex items-center gap-1.5 transition-colors"
+            >
                 <Plus className="w-4 h-4" />
                 <span>Nuevo Lote</span>
               </button>
-            </>
           )}
         </div>
       </div>

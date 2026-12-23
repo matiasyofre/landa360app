@@ -1,0 +1,47 @@
+-- ==============================================================================
+-- PATCH RBAC (2026-12-22): SEMBRADO COMPLETO DE public.funciones (M1-M7)
+-- Evita 409 FK (rol_funciones_funcion_id_fkey) al asignar cualquier permiso
+-- ==============================================================================
+
+INSERT INTO public.funciones (id, modulo, codigo, nombre, categoria, es_sensible_precio) VALUES
+  ('fn_1_1_multitenant', 'M1', 'FN-1.1', 'Aislamiento de Campo (Multi-Tenant)', 'configuracion', false),
+  ('fn_1_2_usuarios', 'M1', 'FN-1.2', 'Gestión de Usuarios y Roles Dinámicos', 'configuracion', false),
+  ('fn_1_3_privacidad_precios', 'M1', 'FN-1.3', 'Ver Precios, Costos y Balances', 'financiero', true),
+  ('fn_1_4_auditoria', 'M1', 'FN-1.4', 'Bitácora de Auditoría Inmutable', 'configuracion', false),
+  ('fn_1_5_exportacion', 'M1', 'FN-1.5', 'Respaldo y Descarga de Datos en 1 Clic', 'configuracion', false),
+  ('fn_2_1_catastro_lotes', 'M2', 'FN-2.1', 'Catastro de Lotes y Campañas', 'operativo', false),
+  ('fn_2_2_importador_kml', 'M2', 'FN-2.2', 'Importador Satelital KML/KMZ', 'operativo', false),
+  ('fn_2_3_receta_labor', 'M2', 'FN-2.3', 'Prescripción de Labores e Insumos', 'operativo', false),
+  ('fn_2_4_emision_ot', 'M2', 'FN-2.4', 'Emisión de Orden de Trabajo (OT) sin Precios', 'operativo', false),
+  ('fn_2_5_cierre_labor', 'M2', 'FN-2.5', 'Cierre de Labor a Campo', 'operativo', false),
+  ('fn_2_8_margen_bruto', 'M2', 'FN-2.8', 'Tablero de Margen Bruto Agrícola ($/ha)', 'financiero', true),
+  ('fn_3_1_inventario_hacienda', 'M3', 'FN-3.1', 'Inventario de Hacienda por Rodeo', 'operativo', false),
+  ('fn_3_2_potreros_ev', 'M3', 'FN-3.2', 'Carga Ganadera en Equivalente Vaca (EV/ha)', 'operativo', false),
+  ('fn_3_3_pesadas_rfid', 'M3', 'FN-3.3', 'Importador de Bastón y Balanza RFID', 'operativo', false),
+  ('fn_3_5_alertas_sanitarias', 'M3', 'FN-3.5', 'Alertas Sanitarias y Pérdida de Peso', 'operativo', false),
+  ('fn_4_1_silos_bolsas', 'M4', 'FN-4.1', 'Gestión de Silos Fijos y Silobolsas', 'operativo', false),
+  ('fn_4_2_valuacion_pizarra', 'M4', 'FN-4.2', 'Valuación Dinámica a Precio Pizarra Rosario', 'financiero', true),
+  ('fn_4_3_movimientos_cereal', 'M4', 'FN-4.3', 'Movimientos de Cereal y Mermas SAGyP', 'operativo', false),
+  ('fn_4_4_galpon_insumos', 'M4', 'FN-4.4', 'Galpón de Insumos y Almacén de Fitosanitarios', 'operativo', false),
+  ('fn_4_5_ppp_insumos', 'M4', 'FN-4.5', 'Costo Promedio Ponderado (PPP) de Insumos', 'financiero', true),
+  ('fn_4_6_alertas_reposicion', 'M4', 'FN-4.6', 'Alertas de Stock Mínimo y Pedidos de Reposición', 'operativo', false),
+  ('fn_4_7_auditoria_galpon', 'M4', 'FN-4.7', 'Ajustes de Inventario y Auditoría Física', 'financiero', true),
+  ('fn_5_1_caja_bimonetaria', 'M5', 'FN-5.1', 'Tablero de Tesorería Bimonetaria Consolidada', 'financiero', true),
+  ('fn_5_2_comprobantes_gastos', 'M5', 'FN-5.2', 'Registro de Comprobantes de Gastos y Libro IVA', 'financiero', true),
+  ('fn_5_3_tc_inmutable', 'M5', 'FN-5.3', 'Fijación Inmutable de Tipos de Cambio', 'financiero', true),
+  ('fn_5_4_cheques_cartera', 'M5', 'FN-5.4', 'Cartera de Cheques Físicos y e-Cheqs Diferidos', 'financiero', true),
+  ('fn_5_5_calendario_vencimientos', 'M5', 'FN-5.5', 'Calendario de Vencimientos y Órdenes de Pago', 'financiero', true),
+  ('fn_5_6_cashflow_proyectado', 'M5', 'FN-5.6', 'Proyección de Flujo de Fondos (Cash Flow 15-90d)', 'financiero', true),
+  ('fn_5_7_monitor_cotizaciones', 'M5', 'FN-5.7', 'Monitor de Cotizaciones Agrícolas y Financieras', 'financiero', true),
+  ('fn_5_8_ocr_facturas', 'M5', 'FN-5.8', 'Escaneo Inteligente de Facturas (OCR AI Vision)', 'financiero', true),
+  ('fn_6_1_pluviometro', 'M6', 'FN-6.1', 'Pluviómetro Digital y Registro de Lluvias', 'operativo', false),
+  ('fn_6_2_historial_pluviometrico', 'M6', 'FN-6.2', 'Historial Pluviométrico 12M y Desvío %', 'operativo', false),
+  ('fn_6_3_eventos_adversos', 'M6', 'FN-6.3', 'Registro de Granizo y Heladas', 'operativo', false),
+  ('fn_6_4_pronostico_coordenadas', 'M6', 'FN-6.4', 'Pronóstico Meteorológico Open-Meteo 7d', 'operativo', false),
+  ('fn_6_5_parque_maquinaria', 'M6', 'FN-6.5', 'Ficha Técnica y Parque de Maquinaria Propia', 'operativo', false),
+  ('fn_6_6_horometros', 'M6', 'FN-6.6', 'Control de Horómetros y Kilómetros', 'operativo', false),
+  ('fn_6_2_maquinaria_service', 'M6', 'FN-6.7', 'Mantenimiento Preventivo y Service por Horas', 'operativo', false),
+  ('fn_6_8_nomina_art', 'M6', 'FN-6.8', 'Nómina de Personal y Control ART', 'configuracion', false),
+  ('fn_7_1_dashboard_ejecutivo', 'M7', 'FN-7.1', 'Tablero Ejecutivo Gerencial', 'operativo', false),
+  ('fn_7_2_resultado_operativo', 'M7', 'FN-7.2', 'Consolidado de Resultado Operativo', 'financiero', true)
+ON CONFLICT (id) DO NOTHING;

@@ -65,13 +65,15 @@ export const ROLES_PREDETERMINADOS = (tenantId: string): Rol[] => [
     id: 'rol_capataz',
     tenantId,
     nombre: 'Capataz / Operario',
-    descripcion: 'Registro físico a campo: labores, pesadas de manga y lluvias. Costos y finanzas 100% ocultos',
+    descripcion: 'Registro físico a campo: cierre de labores, pesadas de manga, sanidad y lluvias. Costos y finanzas 100% ocultos',
     esSistema: true,
     funcionesIds: [
+      'fn_2_4_emision_ot',
       'fn_2_5_cierre_labor',
       'fn_3_1_inventario_hacienda',
       'fn_3_2_potreros_ev',
       'fn_3_3_pesadas_rfid',
+      'fn_3_5_alertas_sanitarias',
       'fn_4_1_silos_bolsas',
       'fn_4_3_movimientos_cereal',
       'fn_4_4_galpon_insumos',
@@ -83,10 +85,13 @@ export const ROLES_PREDETERMINADOS = (tenantId: string): Rol[] => [
     id: 'rol_contador',
     tenantId,
     nombre: 'Contador / Administración',
-    descripcion: 'Finanzas bimonetarias, tesorería, escaneo de facturas OCR y valuación PPP de stock',
+    descripcion: 'Finanzas bimonetarias, tesorería, auditoría, respaldo, margen bruto y valuación PPP de stock',
     esSistema: true,
     funcionesIds: [
       'fn_1_3_privacidad_precios',
+      'fn_1_4_auditoria',
+      'fn_1_5_exportacion',
+      'fn_2_8_margen_bruto',
       'fn_4_2_valuacion_pizarra',
       'fn_4_5_ppp_insumos',
       'fn_4_7_auditoria_galpon',
@@ -304,8 +309,39 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (isValidUUID(tenant.id)) {
         const dbRoles = await rbacService.obtenerRoles(tenant.id);
         if (dbRoles && dbRoles.length > 0) {
-          setRoles(dbRoles);
-          localStorage.setItem(localKey, JSON.stringify(dbRoles));
+          // Auto-reparar roles nativos que quedaron con 0 funciones en BD por seeds previos con FK incompletas
+          const plantillas = ROLES_PREDETERMINADOS(tenant.id);
+          const rolesNormalizados: Rol[] = [];
+          for (const r of dbRoles) {
+            if (r.esSistema && r.funcionesIds.length === 0) {
+              const match = plantillas.find(
+                (p) => p.nombre.toLowerCase() === r.nombre.toLowerCase()
+              );
+              if (match) {
+                const okPersist = await rbacService.actualizarFuncionesDeRol(
+                  tenant.id,
+                  r.id,
+                  match.funcionesIds
+                );
+                if (okPersist) {
+                  const reloaded = await rbacService.obtenerRoles(tenant.id);
+                  const updated = reloaded.find((item) => item.id === r.id);
+                  rolesNormalizados.push(
+                    updated && updated.funcionesIds.length > 0
+                      ? updated
+                      : { ...r, funcionesIds: match.funcionesIds }
+                  );
+                  continue;
+                }
+                rolesNormalizados.push({ ...r, funcionesIds: match.funcionesIds });
+                continue;
+              }
+            }
+            rolesNormalizados.push(r);
+          }
+
+          setRoles(rolesNormalizados);
+          localStorage.setItem(localKey, JSON.stringify(rolesNormalizados));
           return;
         }
         // Si el tenant aún no tiene roles en BD, sembrar los 4 roles nativos con UUID reales

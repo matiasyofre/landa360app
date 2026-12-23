@@ -26,9 +26,12 @@ export function RolesManager({ enabledModules }: RolesManagerProps) {
   const { 
     roles, 
     rolActivo, 
+    esAdmin,
+    funcionesActivas,
     crearNuevoRol, 
     actualizarFuncionesRol
   } = useAuth();
+  const puedeGestionarRoles = esAdmin || funcionesActivas.includes('fn_1_2_usuarios');
 
   // Estado local del rol seleccionado para edición (independiente del rol de sesión en el header)
   const [selectedRolId, setSelectedRolId] = useState<string>(rolActivo?.id || roles[0]?.id || '');
@@ -58,7 +61,7 @@ export function RolesManager({ enabledModules }: RolesManagerProps) {
   const funcionesDelModulo = CATALOGO_FUNCIONES.filter((f) => f.modulo === selectedModule);
 
   const toggleFuncion = async (funcionId: string) => {
-    if (!rolEditando) return;
+    if (!rolEditando || !puedeGestionarRoles) return;
     const tiene = rolEditando.funcionesIds.includes(funcionId);
     const nuevas = tiene
       ? rolEditando.funcionesIds.filter((id) => id !== funcionId)
@@ -113,13 +116,19 @@ export function RolesManager({ enabledModules }: RolesManagerProps) {
               <span>Roles del Establecimiento</span>
             </h3>
 
-            <button
-              onClick={() => setModalNuevoRol(true)}
-              className="flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-lg bg-campo-verde text-white hover:bg-campo-oliva transition-colors shadow-xs"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Nuevo Rol</span>
-            </button>
+            {puedeGestionarRoles ? (
+              <button
+                onClick={() => setModalNuevoRol(true)}
+                className="flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-lg bg-campo-verde text-white hover:bg-campo-oliva transition-colors shadow-xs"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Nuevo Rol</span>
+              </button>
+            ) : (
+              <span className="text-[10px] font-mono text-campo-muted bg-campo-arena px-2 py-0.5 rounded border border-campo-borde">
+                Solo lectura
+              </span>
+            )}
           </div>
 
           <div className="space-y-2">
@@ -229,7 +238,9 @@ export function RolesManager({ enabledModules }: RolesManagerProps) {
                 <div
                   key={func.id}
                   onClick={() => toggleFuncion(func.id)}
-                  className={`p-3.5 rounded-2xl border transition-all cursor-pointer flex items-start justify-between gap-3 ${
+                  className={`p-3.5 rounded-2xl border transition-all flex items-start justify-between gap-3 ${
+                    puedeGestionarRoles ? 'cursor-pointer' : 'cursor-not-allowed'
+                  } ${
                     isChecked
                       ? 'bg-campo-card border-campo-verde shadow-xs'
                       : 'bg-campo-blanco border-campo-borde opacity-60 hover:opacity-100'
