@@ -272,7 +272,7 @@ export const FloatingDockNav: React.FC<Props> = ({
     const topPad = 24;
     const baseY = radiusY + topPad;
     const boxW = radiusX * 2 + padX * 2;
-    const boxH = baseY + 18;
+    const boxH = baseY + 14; // espacio inferior transparente para puente de hover sin tapar el dock
     const startDeg = count >= 7 ? 172 : count === 6 ? 170 : 168;
     const endDeg = count >= 7 ? 8 : count === 6 ? 10 : 12;
 
@@ -292,13 +292,13 @@ export const FloatingDockNav: React.FC<Props> = ({
             style={{
               width: `${boxW}px`,
               height: `${boxH}px`,
-              marginBottom: '-4px', // puente invisible pegado al botón para no perder el hover
+              marginBottom: '4px', // separado del dock para no taparlo nunca
             }}
           >
-            {/* Domo semicircular con fondo verde salvia semi-opaco hasta la barra del dock */}
+            {/* Domo semicircular con fondo verde salvia semi-opaco, terminando sobre el dock sin taparlo */}
             <svg
               viewBox={`0 0 ${boxW} ${boxH}`}
-              className="absolute inset-0 w-full h-full pointer-events-none drop-shadow-[0_-8px_20px_rgba(20,34,26,0.32)]"
+              className="absolute inset-0 w-full h-full pointer-events-none drop-shadow-[0_-8px_20px_rgba(20,34,26,0.30)]"
             >
               <defs>
                 <linearGradient id={`crescent-dome-${m.key}`} x1="0%" y1="0%" x2="0%" y2="100%">
@@ -311,9 +311,9 @@ export const FloatingDockNav: React.FC<Props> = ({
                   <stop offset="100%" stopColor="#A7C975" stopOpacity="0.35" />
                 </linearGradient>
               </defs>
-              {/* Fondo domo relleno desde el arco hasta la barra del dock */}
+              {/* Fondo domo semicircular cerrado exactamente en baseY (arriba del dock, sin invadirlo) */}
               <path
-                d={`M ${padX - 18} ${boxH} L ${padX - 18} ${baseY} A ${radiusX + 18} ${radiusY + 14} 0 0 1 ${padX + radiusX * 2 + 18} ${baseY} L ${padX + radiusX * 2 + 18} ${boxH} Z`}
+                d={`M ${padX - 14} ${baseY} A ${radiusX + 14} ${radiusY + 14} 0 0 1 ${padX + radiusX * 2 + 14} ${baseY} Z`}
                 fill={`url(#crescent-dome-${m.key})`}
                 stroke={`url(#crescent-stroke-${m.key})`}
                 strokeWidth="1.5"
