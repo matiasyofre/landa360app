@@ -574,10 +574,72 @@ export const ganaderiaService = {
     if (!data) return [];
     try {
       const parsed = JSON.parse(data);
-      return Array.isArray(parsed) ? parsed : [];
+      if (!Array.isArray(parsed)) return [];
+      return this._recalcularPesadasCronologicamente(parsed);
     } catch {
       return [];
     }
+  },
+
+  /**
+   * Ordena las pesadas de cada animal cronológicamente por fecha (ascendente) y
+   * recalcula días transcurridos y GDP (kg/día) entre pesadas consecutivas reales.
+   * Devuelve el listado global ordenado de la fecha más reciente a la más antigua.
+   */
+  _recalcularPesadasCronologicamente(todas: PesadaAnimal[]): PesadaAnimal[] {
+    const parseFechaMs = (fechaStr?: string): number => {
+      if (!fechaStr) return 0;
+      const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(fechaStr.trim());
+      if (m) return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+      const t = new Date(fechaStr).getTime();
+      return Number.isFinite(t) ? t : 0;
+    };
+
+    const porAnimal = new Map<string, PesadaAnimal[]>();
+    todas.forEach((p) => {
+      const arr = porAnimal.get(p.animal_id) || [];
+      arr.push(p);
+      porAnimal.set(p.animal_id, arr);
+    });
+
+    const resultado: PesadaAnimal[] = [];
+
+    porAnimal.forEach((lista) => {
+      const ordenadasAsc = [...lista].sort((a, b) => {
+        const diff = parseFechaMs(a.fecha) - parseFechaMs(b.fecha);
+        if (diff !== 0) return diff;
+        return (a.hora || '').localeCompare(b.hora || '');
+      });
+
+      for (let i = 0; i < ordenadasAsc.length; i++) {
+        const curr = { ...ordenadasAsc[i] };
+        if (i === 0) {
+          curr.peso_anterior_kg = undefined;
+          curr.dias_transcurridos = undefined;
+          curr.gdp_kg_dia = undefined;
+        } else {
+          const prev = ordenadasAsc[i - 1];
+          const diffMs = parseFechaMs(curr.fecha) - parseFechaMs(prev.fecha);
+          const dias = Math.round(diffMs / (1000 * 60 * 60 * 24));
+          if (dias > 0 && prev.peso_kg > 0) {
+            curr.peso_anterior_kg = prev.peso_kg;
+            curr.dias_transcurridos = dias;
+            curr.gdp_kg_dia = Number(((curr.peso_kg - prev.peso_kg) / dias).toFixed(3));
+          } else {
+            curr.peso_anterior_kg = prev.peso_kg > 0 ? prev.peso_kg : undefined;
+            curr.dias_transcurridos = undefined;
+            curr.gdp_kg_dia = undefined;
+          }
+        }
+        resultado.push(curr);
+      }
+    });
+
+    return resultado.sort((a, b) => {
+      const diff = parseFechaMs(b.fecha) - parseFechaMs(a.fecha);
+      if (diff !== 0) return diff;
+      return (b.hora || '').localeCompare(a.hora || '');
+    });
   },
 
   registrarPesada(item: {
@@ -596,31 +658,9 @@ export const ganaderiaService = {
 
     if (!animal) throw new Error('Animal no encontrado');
 
-    // Buscar pesada previa más reciente
-    const pesadasPrevias = pesadas
-      .filter(p => p.animal_id === item.animal_id && new Date(p.fecha) < new Date(item.fecha))
-      .sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime());
-
-    let pesoAnterior = animal.peso_actual_kg;
-    let fechaAnterior = animal.fecha_ultima_pesada;
-
-    if (pesadasPrevias.length > 0) {
-      pesoAnterior = pesadasPrevias[0].peso_kg;
-      fechaAnterior = pesadasPrevias[0].fecha;
-    }
-
-    let diasTranscurridos = 0;
-    let gdp = 0;
-
-    if (fechaAnterior && pesoAnterior > 0) {
-      const d1 = new Date(fechaAnterior).getTime();
-      const d2 = new Date(item.fecha).getTime();
-      diasTranscurridos = Math.max(1, Math.round((d2 - d1) / (1000 * 60 * 60 * 24)));
-      gdp = Number(((item.peso_kg - pesoAnterior) / diasTranscurridos).toFixed(3));
-    }
-
-    const nuevaPesada: PesadaAnimal = {
-      id: `pes-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
+    const nuevaId = `pes-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`;
+    const borrador: PesadaAnimal = {
+      id: nuevaId,
       tenant_id: 'default',
       animal_id: animal.id,
       caravana_visual: animal.caravana_visual,
@@ -628,28 +668,29 @@ export const ganaderiaService = {
       fecha: item.fecha,
       hora: item.hora,
       peso_kg: item.peso_kg,
-      peso_anterior_kg: pesoAnterior > 0 ? pesoAnterior : undefined,
-      dias_transcurridos: diasTranscurridos > 0 ? diasTranscurridos : undefined,
-      gdp_kg_dia: gdp !== 0 ? gdp : undefined,
       condicion_corporal: item.condicion_corporal,
       tacto: item.tacto,
       origen_pesada: item.origen_pesada,
       observaciones: item.observaciones
     };
 
-    pesadas.unshift(nuevaPesada);
-    localStorage.setItem(tenantStorageKey(STORAGE_KEY_PESADAS), JSON.stringify(pesadas));
+    const recalculadas = this._recalcularPesadasCronologicamente([borrador, ...pesadas]);
+    localStorage.setItem(tenantStorageKey(STORAGE_KEY_PESADAS), JSON.stringify(recalculadas));
 
-    // Actualizar animal
-    animal.peso_actual_kg = item.peso_kg;
-    animal.fecha_ultima_pesada = item.fecha;
-    if (item.hora) animal.hora_ultima_pesada = item.hora;
+    // Actualizar ficha del animal siempre con la pesada cronológicamente MÁS RECIENTE
+    const pesadasDelAnimalDesc = recalculadas.filter(p => p.animal_id === animal.id);
+    const masReciente = pesadasDelAnimalDesc[0] || borrador;
+    const pesadaConGdp = pesadasDelAnimalDesc.find(p => p.gdp_kg_dia !== undefined);
+
+    animal.peso_actual_kg = masReciente.peso_kg;
+    animal.fecha_ultima_pesada = masReciente.fecha;
+    if (masReciente.hora) animal.hora_ultima_pesada = masReciente.hora;
     if (item.condicion_corporal) animal.condicion_corporal = item.condicion_corporal;
     if (item.tacto) animal.tacto = item.tacto;
-    if (gdp !== 0) animal.gdp_historica_kg_dia = gdp;
+    animal.gdp_historica_kg_dia = pesadaConGdp?.gdp_kg_dia ?? 0;
     this.saveAnimal(animal);
 
-    return nuevaPesada;
+    return recalculadas.find(p => p.id === nuevaId) || borrador;
   },
 
   // --- PARSER OFICIAL Y HEURÍSTICO TRU-TEST (FN-3.4 & FN-3.5) ---
