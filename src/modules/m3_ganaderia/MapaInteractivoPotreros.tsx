@@ -122,7 +122,6 @@ export const MapaInteractivoPotreros: React.FC<Props> = ({
 
     // 1. Rodeos con animales asignados en este potrero
     const animalesEnPot = animales.filter(a => a.potrero_id === potreroId && a.estado === 'Activo');
-    const rodeosIdsConAnimales = new Set<string>();
 
     if (animalesEnPot.length > 0) {
       const mapRodeos = new Map<string, Animal[]>();
@@ -133,7 +132,6 @@ export const MapaInteractivoPotreros: React.FC<Props> = ({
       });
 
       mapRodeos.forEach((anis, rId) => {
-        rodeosIdsConAnimales.add(rId);
         const rod = rodeos.find(r => r.id === rId);
         const totalKg = anis.reduce((acc, a) => acc + (a.peso_actual_kg || 0), 0);
         const pesoProm = anis.length > 0 ? Math.round(totalKg / anis.length) : 350;
@@ -153,55 +151,45 @@ export const MapaInteractivoPotreros: React.FC<Props> = ({
       });
     }
 
-    // 2. Rodeos sin animales individuales pero vinculados directamente a este potrero
-    rodeos
-      .filter(r => r.potrero_id === potreroId && !rodeosIdsConAnimales.has(r.id))
-      .forEach(r => {
-        items.push({
-          rodeoId: r.id,
-          nombre: r.nombre,
-          color: r.color_identificador || '#83A653',
-          finalidad: r.finalidad || 'Cría',
-          cabezas: 0,
-          pesoPromedio: 0,
-          cargaEV: 0,
-          origenPotreroId: potreroId,
-          origenPotreroNombre: potNombre
-        });
-      });
-
+    // Solo mostrar rodeos que efectivamente tienen animales activos asignados en este lote
     return items;
   };
 
-  // Tropas disponibles en corral o sin potrero asignado
+  // Tropas con animales activos en corral o sin lote asignado
   const getRodeosEnCorral = (): RodeoEnPotrero[] => {
-    const rodeosAsignados = new Set<string>();
-    potreros.forEach(p => {
-      getRodeosEnPotrero(p.id).forEach(r => rodeosAsignados.add(r.rodeoId));
+    const animalesEnCorral = animales.filter(
+      a => a.estado === 'Activo' && (!a.potrero_id || a.potrero_id === 'corral')
+    );
+    if (animalesEnCorral.length === 0) return [];
+
+    const mapRodeos = new Map<string, Animal[]>();
+    animalesEnCorral.forEach(a => {
+      const rId = a.rodeo_id || 'sin-rodeo';
+      if (!mapRodeos.has(rId)) mapRodeos.set(rId, []);
+      mapRodeos.get(rId)!.push(a);
     });
 
-    return rodeos
-      .filter(r => !rodeosAsignados.has(r.id) && (!r.potrero_id || r.potrero_id === 'corral'))
-      .map(r => {
-        const anis = animales.filter(a => a.rodeo_id === r.id && a.estado === 'Activo');
-        const cab = anis.length;
-        const peso = anis.length > 0
-          ? Math.round(anis.reduce((acc, a) => acc + a.peso_actual_kg, 0) / anis.length)
-          : 0;
-        const ev = anis.length > 0 ? anis.reduce((acc, a) => acc + (a.factor_ev || 1.0), 0) : 0;
+    const items: RodeoEnPotrero[] = [];
+    mapRodeos.forEach((anis, rId) => {
+      const rod = rodeos.find(r => r.id === rId);
+      const totalKg = anis.reduce((acc, a) => acc + (a.peso_actual_kg || 0), 0);
+      const peso = anis.length > 0 ? Math.round(totalKg / anis.length) : 0;
+      const ev = anis.reduce((acc, a) => acc + (a.factor_ev || 1.0), 0);
 
-        return {
-          rodeoId: r.id,
-          nombre: r.nombre,
-          color: r.color_identificador || '#83A653',
-          finalidad: r.finalidad || 'Cría',
-          cabezas: cab,
-          pesoPromedio: peso,
-          cargaEV: ev,
-          origenPotreroId: 'corral',
-          origenPotreroNombre: 'Corral / Manga'
-        };
+      items.push({
+        rodeoId: rId,
+        nombre: rod ? rod.nombre : (anis[0].rodeo_nombre || 'Rodeo General'),
+        color: rod?.color_identificador || '#83A653',
+        finalidad: rod?.finalidad || 'Cría',
+        cabezas: anis.length,
+        pesoPromedio: peso,
+        cargaEV: ev,
+        origenPotreroId: 'corral',
+        origenPotreroNombre: 'Corral / Manga'
       });
+    });
+
+    return items;
   };
 
   // Ejecución del movimiento entre potreros o de regreso a Corral / Manga
