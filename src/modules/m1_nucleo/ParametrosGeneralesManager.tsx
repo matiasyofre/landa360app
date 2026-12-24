@@ -1,16 +1,13 @@
 // ==============================================================================
-// LANDA360: CONFIGURACIÓN CENTRALIZADA DE PARÁMETROS GENERALES (M1)
-// Consolida parámetros Agrícolas (Tipos de Labor, Tipos de Amenaza) y
-// Ganaderos (Categorías, Rodeos, Potreros, Fármacos, Motivos de Movimiento,
-// Rubros de Costo) en un único espacio de Configuración.
+// LANDA360: CONFIGURACIÓN DE PARÁMETROS GANADEROS (M1)
+// Consolida catálogos Ganaderos (Categorías, Rodeos, Lotes, Fármacos,
+// Finalidades de Rodeo, Motivos de Movimiento y Rubros de Costo).
 // ==============================================================================
 
 import React, { useState } from 'react';
 import { parametrosService, ParametroItem } from '../../services/parametrosService';
 import { GanaderiaParamManager } from '../m3_ganaderia/GanaderiaParamManager';
 import {
-  Tractor,
-  Bug,
   Beef,
   ArrowRightLeft,
   DollarSign,
@@ -32,7 +29,7 @@ interface ListEditorProps {
   onDelete: (id: string) => void;
 }
 
-const ParametroListEditor: React.FC<ListEditorProps> = ({
+export const ParametroListEditor: React.FC<ListEditorProps> = ({
   titulo,
   descripcion,
   placeholder,
@@ -176,11 +173,9 @@ const ParametroListEditor: React.FC<ListEditorProps> = ({
 
 export const ParametrosGeneralesManager: React.FC = () => {
   const [seccion, setSeccion] = useState<
-    'ganaderia_catalogos' | 'finalidades_rodeo' | 'motivos_movimiento' | 'rubros_costo' | 'tipos_labor' | 'tipos_amenaza'
+    'ganaderia_catalogos' | 'finalidades_rodeo' | 'motivos_movimiento' | 'rubros_costo'
   >('ganaderia_catalogos');
 
-  const [tiposLabor, setTiposLabor] = useState<ParametroItem[]>(() => parametrosService.getTiposLabor());
-  const [tiposAmenaza, setTiposAmenaza] = useState<ParametroItem[]>(() => parametrosService.getTiposAmenaza());
   const [motivosMovimiento, setMotivosMovimiento] = useState<ParametroItem[]>(() =>
     parametrosService.getMotivosMovimiento()
   );
@@ -198,8 +193,6 @@ export const ParametrosGeneralesManager: React.FC = () => {
     { id: 'finalidades_rodeo', label: 'Finalidades de Rodeo', icon: Tag },
     { id: 'motivos_movimiento', label: 'Motivos de Movimiento', icon: ArrowRightLeft },
     { id: 'rubros_costo', label: 'Rubros de Costo', icon: DollarSign },
-    { id: 'tipos_labor', label: 'Tipos de Labor', icon: Tractor },
-    { id: 'tipos_amenaza', label: 'Tipos de Amenaza', icon: Bug },
   ];
 
   return (
@@ -210,9 +203,9 @@ export const ParametrosGeneralesManager: React.FC = () => {
             <Sliders className="w-4 h-4 text-campo-verde" />
           </div>
           <div>
-            <h2 className="text-lg font-bold text-campo-texto">Parámetros Ganaderos y Operativos</h2>
+            <h2 className="text-lg font-bold text-campo-texto">Parámetros Ganaderos</h2>
             <p className="text-xs text-campo-muted">
-              Administrá los catálogos operativos de Agricultura y Ganadería desde un solo lugar.
+              Administrá los catálogos operativos de Ganadería desde un solo lugar.
             </p>
           </div>
         </div>
@@ -250,28 +243,6 @@ export const ParametrosGeneralesManager: React.FC = () => {
           items={finalidadesRodeo}
           onSave={(item) => setFinalidadesRodeo(parametrosService.saveFinalidadRodeo(item))}
           onDelete={(id) => setFinalidadesRodeo(parametrosService.deleteFinalidadRodeo(id))}
-        />
-      )}
-
-      {seccion === 'tipos_labor' && (
-        <ParametroListEditor
-          titulo="Tipos de Labores Agrícolas"
-          descripcion="Definí las opciones disponibles al crear Prescripciones Técnicas y Órdenes de Trabajo."
-          placeholder="Ej. Siembra de Pasturas, Desmalezado, Subsolado..."
-          items={tiposLabor}
-          onSave={(item) => setTiposLabor(parametrosService.saveTipoLabor(item))}
-          onDelete={(id) => setTiposLabor(parametrosService.deleteTipoLabor(id))}
-        />
-      )}
-
-      {seccion === 'tipos_amenaza' && (
-        <ParametroListEditor
-          titulo="Tipos de Amenazas y Monitoreo Sanitario"
-          descripcion="Definí las categorías de plagas, malezas o enfermedades disponibles en Monitoreo Sanitario."
-          placeholder="Ej. Maleza Resistente, Granizo, Estrés Hídrico..."
-          items={tiposAmenaza}
-          onSave={(item) => setTiposAmenaza(parametrosService.saveTipoAmenaza(item))}
-          onDelete={(id) => setTiposAmenaza(parametrosService.deleteTipoAmenaza(id))}
         />
       )}
 

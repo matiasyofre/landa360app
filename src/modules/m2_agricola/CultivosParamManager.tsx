@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { agricolaService } from '../../services/agricolaService';
+import { parametrosService, ParametroItem } from '../../services/parametrosService';
+import { ParametroListEditor } from '../m1_nucleo/ParametrosGeneralesManager';
 import { Cultivo, Campana, TipoCultivo } from '../../types/agricola';
 import { 
   Plus, 
@@ -12,7 +14,9 @@ import {
   Palette, 
   RotateCcw,
   Sparkles,
-  Info
+  Info,
+  Tractor,
+  Bug
 } from 'lucide-react';
 
 const TIPOS_CULTIVO: { value: TipoCultivo; label: string }[] = [
@@ -45,9 +49,11 @@ export const CultivosParamManager: React.FC = () => {
   const { tenant } = useAuth();
   const tenantId = tenant?.id || 'demo-tenant-id';
 
-  const [activeTab, setActiveTab] = useState<'cultivos' | 'campanas'>('cultivos');
+  const [activeTab, setActiveTab] = useState<'cultivos' | 'campanas' | 'tipos_labor' | 'tipos_amenaza'>('cultivos');
   const [cultivos, setCultivos] = useState<Cultivo[]>([]);
   const [campanas, setCampanas] = useState<Campana[]>([]);
+  const [tiposLabor, setTiposLabor] = useState<ParametroItem[]>(() => parametrosService.getTiposLabor());
+  const [tiposAmenaza, setTiposAmenaza] = useState<ParametroItem[]>(() => parametrosService.getTiposAmenaza());
   const [loading, setLoading] = useState<boolean>(true);
   const [feedbackMsg, setFeedbackMsg] = useState<{ tipo: 'success' | 'error'; texto: string } | null>(null);
 
@@ -242,10 +248,10 @@ export const CultivosParamManager: React.FC = () => {
           </div>
 
           {/* Selector de pestañas */}
-          <div className="flex bg-campo-arena/60 p-1 rounded-lg border border-campo-borde">
+          <div className="flex flex-wrap bg-campo-arena/60 p-1 rounded-lg border border-campo-borde gap-1">
             <button
               onClick={() => setActiveTab('cultivos')}
-              className={`px-4 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-all ${
+              className={`px-3.5 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-all ${
                 activeTab === 'cultivos'
                   ? 'bg-campo-card text-campo-texto shadow-sm'
                   : 'text-campo-muted hover:text-campo-texto'
@@ -256,7 +262,7 @@ export const CultivosParamManager: React.FC = () => {
             </button>
             <button
               onClick={() => setActiveTab('campanas')}
-              className={`px-4 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-all ${
+              className={`px-3.5 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-all ${
                 activeTab === 'campanas'
                   ? 'bg-campo-card text-campo-texto shadow-sm'
                   : 'text-campo-muted hover:text-campo-texto'
@@ -264,6 +270,28 @@ export const CultivosParamManager: React.FC = () => {
             >
               <Calendar className="w-3.5 h-3.5" />
               <span>Campañas ({campanas.length})</span>
+            </button>
+            <button
+              onClick={() => setActiveTab('tipos_labor')}
+              className={`px-3.5 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-all ${
+                activeTab === 'tipos_labor'
+                  ? 'bg-campo-card text-campo-texto shadow-sm'
+                  : 'text-campo-muted hover:text-campo-texto'
+              }`}
+            >
+              <Tractor className="w-3.5 h-3.5" />
+              <span>Tipos de Labor ({tiposLabor.length})</span>
+            </button>
+            <button
+              onClick={() => setActiveTab('tipos_amenaza')}
+              className={`px-3.5 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-all ${
+                activeTab === 'tipos_amenaza'
+                  ? 'bg-campo-card text-campo-texto shadow-sm'
+                  : 'text-campo-muted hover:text-campo-texto'
+              }`}
+            >
+              <Bug className="w-3.5 h-3.5" />
+              <span>Tipos de Amenaza ({tiposAmenaza.length})</span>
             </button>
           </div>
         </div>
@@ -490,6 +518,28 @@ export const CultivosParamManager: React.FC = () => {
               ))}
             </div>
           </div>
+        )}
+
+        {activeTab === 'tipos_labor' && (
+          <ParametroListEditor
+            titulo="Tipos de Labores Agrícolas"
+            descripcion="Definí las opciones disponibles al crear Prescripciones Técnicas y Órdenes de Trabajo."
+            placeholder="Ej. Siembra de Pasturas, Desmalezado, Subsolado..."
+            items={tiposLabor}
+            onSave={(item) => setTiposLabor(parametrosService.saveTipoLabor(item))}
+            onDelete={(id) => setTiposLabor(parametrosService.deleteTipoLabor(id))}
+          />
+        )}
+
+        {activeTab === 'tipos_amenaza' && (
+          <ParametroListEditor
+            titulo="Tipos de Amenazas y Monitoreo Sanitario"
+            descripcion="Definí las categorías de plagas, malezas o enfermedades disponibles en Monitoreo Sanitario."
+            placeholder="Ej. Maleza Resistente, Granizo, Estrés Hídrico..."
+            items={tiposAmenaza}
+            onSave={(item) => setTiposAmenaza(parametrosService.saveTipoAmenaza(item))}
+            onDelete={(id) => setTiposAmenaza(parametrosService.deleteTipoAmenaza(id))}
+          />
         )}
       </div>
 
