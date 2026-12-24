@@ -15,6 +15,7 @@ const DEFAULT_CAMPANA_UUID = '00000000-0000-4000-8000-000020252026';
 const LOCAL_STORAGE_CULTIVOS = 'landa360_param_cultivos';
 const LOCAL_STORAGE_CAMPANAS = 'landa360_param_campanas';
 const LOCAL_STORAGE_LOTES = 'landa360_lotes';
+const LOCAL_STORAGE_LOTE_CAMPOS = 'landa360_lote_campos';
 const LOCAL_STORAGE_OTS = 'landa360_ordenes_trabajo';
 const LOCAL_STORAGE_MONITOREOS = 'landa360_monitoreos_plagas';
 const LOCAL_STORAGE_MARGENES = 'landa360_margenes_brutos';
@@ -29,6 +30,23 @@ function getLocalItem(baseKey: string, tenantId: string): string | null {
 
 function setLocalItem(baseKey: string, tenantId: string, value: unknown): void {
   localStorage.setItem(tenantKey(baseKey, tenantId), JSON.stringify(value));
+}
+
+function getLoteCamposMap(tenantId: string): Record<string, { campoId?: string; campoNombre?: string }> {
+  const raw = getLocalItem(LOCAL_STORAGE_LOTE_CAMPOS, tenantId);
+  if (!raw) return {};
+  try {
+    return JSON.parse(raw) || {};
+  } catch {
+    return {};
+  }
+}
+
+function setLoteCampoEntry(tenantId: string, loteId: string, campoId?: string, campoNombre?: string): void {
+  if (!campoId && !campoNombre) return;
+  const map = getLoteCamposMap(tenantId);
+  map[loteId] = { campoId, campoNombre };
+  setLocalItem(LOCAL_STORAGE_LOTE_CAMPOS, tenantId, map);
 }
 
 // ==============================================================================
@@ -428,21 +446,28 @@ export const agricolaService = {
         if (error) throw error;
 
         if (data && data.length > 0) {
-          const lotes: Lote[] = data.map((item: any) => ({
-            id: item.id,
-            tenantId: item.tenant_id,
-            campanaId: item.campana_id,
-            cultivoId: item.cultivo_id,
-            nombre: item.nombre,
-            superficieHa: Number(item.superficie_ha) || 0,
-            aptitud: item.aptitud,
-            poligonoGeo: item.poligono_geo,
-            colorHex: item.color_hex || item.cultivos?.color_hex,
-            notas: item.notas,
-            createdAt: item.created_at,
-            cultivoNombre: item.cultivos?.nombre,
-            cultivoColor: item.cultivos?.color_hex
-          }));
+          const camposMap = getLoteCamposMap(tenantId);
+          const lotes: Lote[] = data.map((item: any) => {
+            const geoProps = item.poligono_geo?.properties || {};
+            const mapped = camposMap[item.id] || {};
+            return {
+              id: item.id,
+              tenantId: item.tenant_id,
+              campoId: item.campo_id || geoProps.campoId || mapped.campoId,
+              campoNombre: item.campo_nombre || geoProps.campoNombre || mapped.campoNombre,
+              campanaId: item.campana_id,
+              cultivoId: item.cultivo_id,
+              nombre: item.nombre,
+              superficieHa: Number(item.superficie_ha) || 0,
+              aptitud: item.aptitud,
+              poligonoGeo: item.poligono_geo,
+              colorHex: item.color_hex || item.cultivos?.color_hex,
+              notas: item.notas,
+              createdAt: item.created_at,
+              cultivoNombre: item.cultivos?.nombre,
+              cultivoColor: item.cultivos?.color_hex
+            };
+          });
           setLocalItem(LOCAL_STORAGE_LOTES, tenantId, lotes);
           return lotes;
         }
@@ -458,13 +483,18 @@ export const agricolaService = {
         // Enriquecer nombre/color del cultivo desde catálogo local si faltan
         const localCultivosRaw = getLocalItem(LOCAL_STORAGE_CULTIVOS, tenantId);
         const localCultivos: Cultivo[] = localCultivosRaw ? JSON.parse(localCultivosRaw) : [];
+        const camposMap = getLoteCamposMap(tenantId);
         parsed = parsed.map((l) => {
           const campNorm = l.campanaId === 'default-campana-2025-2026' ? DEFAULT_CAMPANA_UUID : l.campanaId;
           const matchCultivo = !l.cultivoNombre && l.cultivoId
             ? localCultivos.find((c) => c.id === l.cultivoId)
             : undefined;
+          const geoProps = l.poligonoGeo?.properties || {};
+          const mapped = camposMap[l.id] || {};
           return {
             ...l,
+            campoId: l.campoId || geoProps.campoId || mapped.campoId,
+            campoNombre: l.campoNombre || geoProps.campoNombre || mapped.campoNombre,
             campanaId: campNorm,
             cultivoNombre: l.cultivoNombre || matchCultivo?.nombre,
             cultivoColor: l.cultivoColor || matchCultivo?.colorHex,
@@ -483,6 +513,20 @@ export const agricolaService = {
     const id = idExistente || crypto.randomUUID();
     const campanaIdSanitizado = isValidUUID(lote.campanaId) ? lote.campanaId : null;
     const cultivoIdSanitizado = isValidUUID(lote.cultivoId) ? lote.cultivoId : null;
+
+    // Persistir vínculo Campo <-> Lote localmente y dentro de las propiedades GeoJSON del polígono (sincronizado en Supabase)
+    setLoteCampoEntry(tenantId, id, lote.campoId, lote.campoNombre);
+    const poligonoGeoConCampo = lote.poligonoGeo
+      ? {
+          ...lote.poligonoGeo,
+          properties: {
+            ...(lote.poligonoGeo.properties || {}),
+            ...(lote.campoId ? { campoId: lote.campoId } : {}),
+            ...(lote.campoNombre ? { campoNombre: lote.campoNombre } : {}),
+          },
+        }
+      : null;
+
     const payload = {
       id,
       tenant_id: tenantId,
@@ -491,7 +535,7 @@ export const agricolaService = {
       nombre: lote.nombre.trim(),
       superficie_ha: lote.superficieHa,
       aptitud: lote.aptitud,
-      poligono_geo: lote.poligonoGeo || null,
+      poligono_geo: poligonoGeoConCampo,
       color_hex: lote.colorHex || null,
       notas: lote.notas?.trim() || null
     };
@@ -519,6 +563,8 @@ export const agricolaService = {
         const resultado: Lote = {
           id: data.id,
           tenantId: data.tenant_id,
+          campoId: lote.campoId || data.poligono_geo?.properties?.campoId,
+          campoNombre: lote.campoNombre || data.poligono_geo?.properties?.campoNombre,
           campanaId: data.campana_id,
           cultivoId: data.cultivo_id,
           nombre: data.nombre,

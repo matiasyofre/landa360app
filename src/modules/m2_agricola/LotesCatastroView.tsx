@@ -574,10 +574,12 @@ export const LotesCatastroView: React.FC = () => {
                 );
               })}
 
-              {lotes.length === 0 && (
+              {lotesFiltrados.length === 0 && (
                 <div className="text-center py-16 text-campo-muted text-xs border border-dashed border-campo-borde rounded-xl">
                   <MapPin className="w-8 h-8 mx-auto mb-2 opacity-40 text-campo-oliva" />
-                  <p className="font-semibold text-campo-texto">Aún no hay lotes en esta campaña</p>
+                  <p className="font-semibold text-campo-texto">
+                    {lotes.length === 0 ? 'Aún no hay lotes en esta campaña' : 'Este campo aún no tiene lotes cargados'}
+                  </p>
                   <p className="text-[11px] mt-1">
                     Arrastra tu archivo KML de Google Earth para importar todos los polígonos automáticamente.
                   </p>
@@ -603,7 +605,10 @@ export const LotesCatastroView: React.FC = () => {
       <KmlImporterModal
         isOpen={modalKmlOpen}
         onClose={() => setModalKmlOpen(false)}
-        onSuccess={() => cambiarCampana(campanaSeleccionadaId)}
+        onSuccess={() => {
+          setCampos(camposService.getCampos(tenantId));
+          cambiarCampana(campanaSeleccionadaId);
+        }}
         tenantId={tenantId}
         campanaActivaId={campanaSeleccionadaId}
         campoId={filtroCampoId !== 'todos' ? filtroCampoId : campos[0]?.id}
