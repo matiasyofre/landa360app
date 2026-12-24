@@ -35,7 +35,6 @@ export const MonitoreoPlagasView: React.FC = () => {
   const [formTipo, setFormTipo] = useState<TipoPlaga>('insecto');
   const [formPlaga, setFormPlaga] = useState('');
   const [formSeveridad, setFormSeveridad] = useState<SeveridadPlaga>('media');
-  const [formEstadio, setFormEstadio] = useState('V4 - 4ta hoja desplegada');
   const [formObs, setFormObs] = useState('');
   const [formAccion, setFormAccion] = useState('');
 
@@ -74,7 +73,6 @@ export const MonitoreoPlagasView: React.FC = () => {
         tipo: formTipo,
         plagaNombre: formPlaga.trim(),
         severidad: formSeveridad,
-        estadioCultivo: formEstadio,
         observaciones: formObs,
         accionRecomendada: formAccion
       });
@@ -175,11 +173,6 @@ export const MonitoreoPlagasView: React.FC = () => {
                 <p>
                   <strong className="text-campo-muted">Tipo:</strong> <span className="capitalize">{m.tipo}</span>
                 </p>
-                {m.estadioCultivo && (
-                  <p>
-                    <strong className="text-campo-muted">Estadío fenológico:</strong> {m.estadioCultivo}
-                  </p>
-                )}
                 {m.observaciones && (
                   <p className="text-campo-muted italic bg-campo-blanco p-2.5 rounded-lg border border-campo-borde">
                     "{m.observaciones}"
@@ -275,29 +268,18 @@ export const MonitoreoPlagasView: React.FC = () => {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-campo-texto mb-1">Severidad / Umbral</label>
-                  <select
-                    value={formSeveridad}
-                    onChange={(e) => setFormSeveridad(e.target.value as SeveridadPlaga)}
-                    className="w-full px-3 py-2 bg-campo-blanco border border-campo-borde rounded-lg text-campo-texto focus:outline-none focus:border-campo-verde capitalize"
-                  >
-                    <option value="baja">Baja (Monitoreo regular)</option>
-                    <option value="media">Media (Seguimiento estrecho)</option>
-                    <option value="alta">Alta (Alerta agronómica)</option>
-                    <option value="critica">Crítica (Supera umbral de daño)</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block font-semibold text-campo-texto mb-1">Estadío Fenológico</label>
-                  <input
-                    type="text"
-                    value={formEstadio}
-                    onChange={(e) => setFormEstadio(e.target.value)}
-                    className="w-full px-3 py-2 bg-campo-blanco border border-campo-borde rounded-lg text-campo-texto focus:outline-none focus:border-campo-verde"
-                  />
-                </div>
+              <div>
+                <label className="block font-semibold text-campo-texto mb-1">Severidad / Umbral</label>
+                <select
+                  value={formSeveridad}
+                  onChange={(e) => setFormSeveridad(e.target.value as SeveridadPlaga)}
+                  className="w-full px-3 py-2 bg-campo-blanco border border-campo-borde rounded-lg text-campo-texto focus:outline-none focus:border-campo-verde capitalize"
+                >
+                  <option value="baja">Baja (Monitoreo regular)</option>
+                  <option value="media">Media (Seguimiento estrecho)</option>
+                  <option value="alta">Alta (Alerta agronómica)</option>
+                  <option value="critica">Crítica (Supera umbral de daño)</option>
+                </select>
               </div>
 
               <div>

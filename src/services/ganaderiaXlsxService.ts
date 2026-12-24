@@ -50,12 +50,11 @@ function parseExcelDate(raw: unknown): string {
 
 function normalizarRaza(raw: unknown): string {
   const s = String(raw ?? '').trim();
-  if (!s) return 'Angus Negro';
+  if (!s) return 'Hereford';
   const up = s.toUpperCase();
-  if (up === 'ANGUS') return 'Angus Negro';
   if (up === 'HEREFORD') return 'Hereford';
+  if (up === 'POLLED HEREFORD') return 'Polled Hereford';
   if (up === 'CARETA') return 'Careta';
-  if (up === 'BRANGUS') return 'Brangus';
   if (up === 'BRAFORD') return 'Braford';
   return s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
 }

@@ -43,6 +43,7 @@ import {
   CloudLightning,
   Sun,
   Wrench,
+  Building2,
   Settings,
   Sliders,
 } from 'lucide-react';
@@ -70,9 +71,10 @@ export const LANDA_MODULES_META: NavModuleMeta[] = [
     key: 'M1',
     shortLabel: 'Configuración',
     title: 'Configuración',
-    subtitle: 'Colaboradores, roles, auditoría, respaldo y parámetros generales',
+    subtitle: 'Campos, colaboradores, roles, auditoría, respaldo y parámetros',
     icon: Settings,
     subItems: [
+      { id: 'campos', label: 'Mis Campos', icon: Building2 },
       { id: 'colaboradores', label: 'Colaboradores', icon: Users },
       { id: 'roles', label: 'Roles', icon: ShieldCheck },
       { id: 'auditoria', label: 'Auditoría', icon: FileText },
@@ -98,11 +100,11 @@ export const LANDA_MODULES_META: NavModuleMeta[] = [
     key: 'M3',
     shortLabel: 'Ganadería',
     title: 'Ganadería & RFID',
-    subtitle: 'Inventario, mapa táctico de potreros, IATF y bastón RFID',
+    subtitle: 'Inventario, mapa táctico de lotes, IATF y bastón RFID',
     icon: Beef,
     subItems: [
       { id: 'inventario', label: 'Inventario', icon: Users },
-      { id: 'potreros', label: 'Potreros', icon: Compass },
+      { id: 'potreros', label: 'Lotes', icon: Compass },
       { id: 'rfid', label: 'Bastón RFID', icon: Cpu },
       { id: 'pesadas', label: 'Pesadas GDP', icon: Scale },
       { id: 'ficha', label: 'Ficha', icon: Award },

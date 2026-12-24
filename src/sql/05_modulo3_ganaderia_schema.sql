@@ -75,7 +75,7 @@ CREATE TABLE IF NOT EXISTS ganaderia_animales (
     categoria_id UUID REFERENCES ganaderia_categorias(id) ON DELETE SET NULL,
     rodeo_id UUID REFERENCES ganaderia_rodeos(id) ON DELETE SET NULL,
     potrero_id UUID REFERENCES ganaderia_potreros(id) ON DELETE SET NULL,
-    raza VARCHAR(100) DEFAULT 'Angus',
+    raza VARCHAR(100) DEFAULT 'Hereford',
     sexo VARCHAR(20) NOT NULL CHECK (sexo IN ('Macho', 'Hembra', 'Indefinido')),
     fecha_nacimiento DATE,
     peso_actual_kg NUMERIC(7,2) DEFAULT 0.0,

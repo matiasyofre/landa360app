@@ -100,7 +100,7 @@ export const PotrerosCargaView: React.FC<Props> = ({ onDataChanged }) => {
   };
 
   const handleEliminarPotrero = (id: string, nombre: string) => {
-    if (window.confirm(`¿Está seguro de que desea eliminar el potrero "${nombre}"?`)) {
+    if (window.confirm(`¿Está seguro de que desea eliminar el lote "${nombre}"?`)) {
       ganaderiaService.deletePotrero(id);
       setPotreros(ganaderiaService.getPotreros());
       onDataChanged?.();
@@ -182,10 +182,10 @@ export const PotrerosCargaView: React.FC<Props> = ({ onDataChanged }) => {
         <div>
           <div className="flex items-center gap-2">
             <Compass className="w-5 h-5 text-[#83A653]" />
-            <h3 className="text-lg font-bold text-[#24382C]">Manejo de Potreros y Pastoreo Rotativo</h3>
+            <h3 className="text-lg font-bold text-[#24382C]">Manejo de Lotes y Pastoreo Rotativo</h3>
           </div>
           <p className="text-xs text-[#74796D] mt-0.5">
-            Cálculo instantáneo de carga en Equivalente Vaca por Hectárea (EV/ha) y registro ágil de cambios de potrero.
+            Cálculo instantáneo de carga en Equivalente Vaca por Hectárea (EV/ha) y registro ágil de cambios de lote.
           </p>
         </div>
 
@@ -227,7 +227,7 @@ export const PotrerosCargaView: React.FC<Props> = ({ onDataChanged }) => {
               }`}
             >
               <List className="w-3.5 h-3.5" />
-              Catastro de Potreros
+              Catastro de Lotes
             </button>
           </div>
 
@@ -236,7 +236,7 @@ export const PotrerosCargaView: React.FC<Props> = ({ onDataChanged }) => {
             className="flex-1 md:flex-initial flex items-center justify-center gap-1.5 px-3.5 py-2 border border-[#DDDCD1] hover:bg-[#F7F7F2] text-[#24382C] text-xs font-semibold rounded-xl transition-all"
           >
             <Plus className="w-4 h-4 text-[#83A653]" />
-            Nuevo Potrero
+            Nuevo Lote
           </button>
           <button
             onClick={() => setModalMov(true)}
@@ -260,16 +260,16 @@ export const PotrerosCargaView: React.FC<Props> = ({ onDataChanged }) => {
       ) : potrerosVisibles.length === 0 ? (
         <div className="bg-[#FFFFFF] rounded-2xl border border-dashed border-[#DDDCD1] p-12 text-center text-[#74796D] shadow-sm">
           <Compass className="w-12 h-12 text-[#B6A77D] mx-auto mb-3 opacity-50" />
-          <h4 className="font-bold text-base text-[#24382C] mb-1">No hay potreros registrados</h4>
+          <h4 className="font-bold text-base text-[#24382C] mb-1">No hay lotes registrados</h4>
           <p className="text-xs max-w-sm mx-auto mb-4">
-            Defina los potreros de su campo para monitorear la carga animal en Equivalentes Vaca (EV/ha) y planificar pastoreos rotativos.
+            Defina los lotes de su campo para monitorear la carga animal en Equivalentes Vaca (EV/ha) y planificar pastoreos rotativos.
           </p>
           <button
             onClick={handleAbrirNuevo}
             className="px-4 py-2 bg-[#83A653] hover:bg-[#536747] text-white text-xs font-bold rounded-xl transition-all shadow-sm inline-flex items-center gap-1.5"
           >
             <Plus className="w-4 h-4" />
-            Crear Primer Potrero
+            Crear Primer Lote
           </button>
         </div>
       ) : (
@@ -303,14 +303,14 @@ export const PotrerosCargaView: React.FC<Props> = ({ onDataChanged }) => {
                       <button
                         onClick={() => handleEditarPotrero(pot)}
                         className="p-1 text-[#74796D] hover:text-[#24382C] rounded hover:bg-[#E9E5D9] transition-colors"
-                        title="Modificar Potrero"
+                        title="Modificar Lote"
                       >
                         <Edit2 className="w-3.5 h-3.5" />
                       </button>
                       <button
                         onClick={() => handleEliminarPotrero(pot.id, pot.nombre)}
                         className="p-1 text-[#74796D] hover:text-[#C65B50] rounded hover:bg-[#C65B50]/15 transition-colors"
-                        title="Eliminar Potrero"
+                        title="Eliminar Lote"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -459,7 +459,7 @@ export const PotrerosCargaView: React.FC<Props> = ({ onDataChanged }) => {
               </div>
               <div>
                 <h3 className="text-base font-bold text-[#24382C]">Movimiento de Rodeo</h3>
-                <p className="text-[11px] text-[#74796D]">Traslado total o parcial de animales entre potreros</p>
+                <p className="text-[11px] text-[#74796D]">Traslado total o parcial de animales entre lotes</p>
               </div>
             </div>
 
@@ -485,9 +485,9 @@ export const PotrerosCargaView: React.FC<Props> = ({ onDataChanged }) => {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold text-[#343B2D] mb-1">Potrero Origen</label>
+                  <label className="block font-semibold text-[#343B2D] mb-1">Lote Origen</label>
                   {potreros.length === 0 ? (
-                    <p className="text-xs text-[#74796D] italic">Sin potreros</p>
+                    <p className="text-xs text-[#74796D] italic">Sin lotes</p>
                   ) : (
                     <select
                       value={movForm.potrero_origen_id}
@@ -501,9 +501,9 @@ export const PotrerosCargaView: React.FC<Props> = ({ onDataChanged }) => {
                   )}
                 </div>
                 <div>
-                  <label className="block font-semibold text-[#343B2D] mb-1">Potrero Destino</label>
+                  <label className="block font-semibold text-[#343B2D] mb-1">Lote Destino</label>
                   {potreros.length === 0 ? (
-                    <p className="text-xs text-[#74796D] italic">Sin potreros</p>
+                    <p className="text-xs text-[#74796D] italic">Sin lotes</p>
                   ) : (
                     <select
                       value={movForm.potrero_destino_id}
@@ -620,7 +620,7 @@ export const PotrerosCargaView: React.FC<Props> = ({ onDataChanged }) => {
         <div className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center z-[100] p-4">
           <form onSubmit={handleGuardarPotrero} className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-[#DDDCD1]">
             <h3 className="text-base font-bold text-[#24382C] mb-4">
-              {nuevoPotrero.id ? 'Modificar Potrero Ganadero' : 'Nuevo Potrero Ganadero'}
+              {nuevoPotrero.id ? 'Modificar Lote Ganadero' : 'Nuevo Lote Ganadero'}
             </h3>
             <div className="space-y-3 text-xs">
               <div>
@@ -636,11 +636,11 @@ export const PotrerosCargaView: React.FC<Props> = ({ onDataChanged }) => {
                 </select>
               </div>
               <div>
-                <label className="block font-semibold text-[#343B2D] mb-1">Nombre o Número de Potrero</label>
+                <label className="block font-semibold text-[#343B2D] mb-1">Nombre o Número de Lote</label>
                 <input
                   type="text"
                   required
-                  placeholder="Ej. Potrero 5 - El Molino"
+                  placeholder="Ej. Lote 5 - El Molino"
                   value={nuevoPotrero.nombre || ''}
                   onChange={e => setNuevoPotrero({ ...nuevoPotrero, nombre: e.target.value })}
                   className="w-full px-3 py-2 border border-[#DDDCD1] rounded-lg focus:outline-none focus:border-[#83A653]"
@@ -702,7 +702,7 @@ export const PotrerosCargaView: React.FC<Props> = ({ onDataChanged }) => {
                 type="submit"
                 className="px-4 py-2 bg-[#83A653] hover:bg-[#536747] text-white rounded-lg text-xs font-bold transition-colors"
               >
-                {nuevoPotrero.id ? 'Guardar Modificación' : 'Crear Potrero'}
+                {nuevoPotrero.id ? 'Guardar Modificación' : 'Crear Lote'}
               </button>
             </div>
           </form>

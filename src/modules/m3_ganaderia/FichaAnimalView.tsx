@@ -219,9 +219,9 @@ export const FichaAnimalView: React.FC<Props> = ({ animalInicial, onVolver }) =>
           </div>
 
           <div className="p-3 bg-[#F7F7F2] rounded-xl border border-[#DDDCD1]/60">
-            <span className="text-[10px] text-[#74796D] uppercase block">Rodeo y Potrero</span>
+            <span className="text-[10px] text-[#74796D] uppercase block">Rodeo y Lote</span>
             <span className="font-bold text-[#24382C] block">{animalActivo.rodeo_nombre || 'Sin rodeo'}</span>
-            <span className="text-[11px] text-[#536747] block mt-0.5">{animalActivo.potrero_nombre || 'Sin potrero'}</span>
+            <span className="text-[11px] text-[#536747] block mt-0.5">{animalActivo.potrero_nombre || 'Sin lote'}</span>
           </div>
 
           <div className="p-3 bg-[#F7F7F2] rounded-xl border border-[#DDDCD1]/60">
@@ -426,13 +426,13 @@ export const FichaAnimalView: React.FC<Props> = ({ animalInicial, onVolver }) =>
                   </select>
                 </div>
                 <div>
-                  <label className="block font-semibold text-[#343B2D] mb-1">Potrero</label>
+                  <label className="block font-semibold text-[#343B2D] mb-1">Lote</label>
                   <select
                     value={editForm.potrero_id || ''}
                     onChange={e => setEditForm({ ...editForm, potrero_id: e.target.value })}
                     className="w-full px-3 py-2 border border-[#DDDCD1] rounded-lg focus:outline-none focus:border-[#83A653]"
                   >
-                    <option value="">Sin potrero</option>
+                    <option value="">Sin lote</option>
                     {potreros.map(p => (
                       <option key={p.id} value={p.id}>{p.nombre}</option>
                     ))}

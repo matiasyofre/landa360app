@@ -19,6 +19,7 @@ import {
   Building2,
   Copy,
   PackageCheck,
+  Play,
 } from 'lucide-react';
 
 // ==============================================================================
@@ -156,6 +157,7 @@ export const OrdenesTrabajoManager: React.FC = () => {
   const [campoOTId, setCampoOTId] = useState<string>('');
   const [campanaOTId, setCampanaOTId] = useState<string>('');
   const [fechaEmisionOT, setFechaEmisionOT] = useState<string>(new Date().toISOString().split('T')[0]);
+  const [estadoInicialOT, setEstadoInicialOT] = useState<'pendiente' | 'en_curso'>('pendiente');
   const [tipoLabor, setTipoLabor] = useState<TipoLabor>(
     (tiposLaborDisponibles[0]?.codigo || tiposLaborDisponibles[0]?.nombre || 'pulverizacion') as TipoLabor
   );
@@ -331,7 +333,7 @@ export const OrdenesTrabajoManager: React.FC = () => {
         contratista: contratista || 'Equipo Propio',
         maquinaria: maquinaria || 'Maquinaria del Campo',
         fechaEmision: fechaEmisionOT,
-        estado: 'pendiente',
+        estado: estadoInicialOT,
         superficieTotalHa: superficieTotalSeleccionada,
         tarifaContratistaUsdHa: tarifaContratista,
         costoTotalEstimadoUsd: costoTotalEstimado,
@@ -345,10 +347,20 @@ export const OrdenesTrabajoManager: React.FC = () => {
       setMaquinaria('');
       setObservaciones('');
       setTituloOT('');
+      setEstadoInicialOT('pendiente');
       setLotesDraft([]);
       await cargarDatos();
     } catch (err) {
       console.error('Error al emitir OT:', err);
+    }
+  };
+
+  const handleIniciarLabor = async (ot: OrdenTrabajo) => {
+    try {
+      await agricolaService.cambiarEstadoOT(tenantId, ot.id, 'en_curso');
+      await cargarDatos();
+    } catch (err) {
+      console.error('Error al iniciar labor:', err);
     }
   };
 
@@ -602,17 +614,31 @@ export const OrdenesTrabajoManager: React.FC = () => {
               ) : <div />}
 
               {ot.estado !== 'completada' ? (
-                puedeCerrarLabor ? (
-                  <button
-                    onClick={() => handleAbrirCierre(ot)}
-                    className="px-3 py-1.5 text-xs font-bold bg-campo-verde hover:bg-campo-oliva text-white rounded-lg flex items-center gap-1.5 transition-colors shadow-xs"
-                  >
-                    <CheckCircle className="w-3.5 h-3.5" />
-                    <span>Cerrar Labor</span>
-                  </button>
-                ) : (
-                  <span className="text-[11px] text-campo-muted font-mono">Pendiente</span>
-                )
+                <div className="flex items-center gap-1.5">
+                  {ot.estado === 'pendiente' && (puedeEmitirOT || puedeCerrarLabor) && (
+                    <button
+                      onClick={() => handleIniciarLabor(ot)}
+                      className="px-2.5 py-1.5 text-xs font-bold bg-sky-600 hover:bg-sky-700 text-white rounded-lg flex items-center gap-1 transition-colors shadow-xs"
+                      title="Marcar esta OT como En Curso"
+                    >
+                      <Play className="w-3 h-3" />
+                      <span>Iniciar</span>
+                    </button>
+                  )}
+                  {puedeCerrarLabor ? (
+                    <button
+                      onClick={() => handleAbrirCierre(ot)}
+                      className="px-3 py-1.5 text-xs font-bold bg-campo-verde hover:bg-campo-oliva text-white rounded-lg flex items-center gap-1.5 transition-colors shadow-xs"
+                    >
+                      <CheckCircle className="w-3.5 h-3.5" />
+                      <span>Cerrar Labor</span>
+                    </button>
+                  ) : (
+                    <span className="text-[11px] text-campo-muted font-mono">
+                      {ot.estado === 'en_curso' ? 'En Curso' : 'Pendiente'}
+                    </span>
+                  )}
+                </div>
               ) : (
                 <span className="text-xs text-campo-verde font-bold flex items-center gap-1">
                   <FileCheck className="w-4 h-4" />
@@ -712,15 +738,15 @@ export const OrdenesTrabajoManager: React.FC = () => {
                 </div>
               </div>
 
-              {/* Fila 2: Título libre & Tipo de Labor */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {/* Fila 2: Título libre, Tipo de Labor y Estado Inicial */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-campo-texto mb-1">
                     Título / Referencia de la OT
                   </label>
                   <input
                     type="text"
-                    placeholder="Ej. Fungicida de cebada, Postemergencia maíz, Fertilización Urea..."
+                    placeholder="Ej. Fungicida de cebada, Postemergencia maíz..."
                     value={tituloOT}
                     onChange={(e) => setTituloOT(e.target.value)}
                     className="w-full px-3 py-2 text-xs bg-campo-blanco border border-campo-borde rounded-lg text-campo-texto focus:outline-none focus:border-campo-verde"
@@ -736,6 +762,17 @@ export const OrdenesTrabajoManager: React.FC = () => {
                     {tiposLaborDisponibles.map((t) => (
                       <option key={t.id} value={t.codigo || t.nombre}>{t.nombre}</option>
                     ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-campo-texto mb-1">Estado Inicial</label>
+                  <select
+                    value={estadoInicialOT}
+                    onChange={(e) => setEstadoInicialOT(e.target.value as 'pendiente' | 'en_curso')}
+                    className="w-full px-3 py-2 text-xs bg-campo-blanco border border-campo-borde rounded-lg text-campo-texto font-semibold focus:outline-none focus:border-campo-verde"
+                  >
+                    <option value="pendiente">Pendiente (Planificada)</option>
+                    <option value="en_curso">En Curso (Ejecutándose)</option>
                   </select>
                 </div>
               </div>

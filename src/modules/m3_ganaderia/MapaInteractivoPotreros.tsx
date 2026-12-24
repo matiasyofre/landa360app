@@ -118,7 +118,7 @@ export const MapaInteractivoPotreros: React.FC<Props> = ({
   const getRodeosEnPotrero = (potreroId: string): RodeoEnPotrero[] => {
     const items: RodeoEnPotrero[] = [];
     const pot = potreros.find(p => p.id === potreroId);
-    const potNombre = pot ? pot.nombre : 'Potrero';
+    const potNombre = pot ? pot.nombre : 'Lote';
 
     // 1. Rodeos con animales asignados en este potrero
     const animalesEnPot = animales.filter(a => a.potrero_id === potreroId && a.estado === 'Activo');
@@ -298,14 +298,14 @@ export const MapaInteractivoPotreros: React.FC<Props> = ({
           <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full bg-[#83A653] animate-pulse" />
             <h3 className="text-base md:text-lg font-black text-[#24382C] tracking-tight">
-              Mapa Táctico de Potreros
+              Mapa Táctico de Lotes
             </h3>
             <span className="text-[11px] font-semibold text-[#74796D] hidden md:inline">
               • Rotación y pastoreo en 2 toques
             </span>
           </div>
           <p className="text-xs text-[#74796D] mt-0.5">
-            Mueva sus tropas de un potrero a otro tocando o arrastrando. Actualiza automáticamente la receptividad (EV/ha) y el historial.
+            Mueva sus tropas de un lote a otro tocando o arrastrando. Actualiza automáticamente la receptividad (EV/ha) y el historial.
           </p>
         </div>
 
@@ -337,7 +337,7 @@ export const MapaInteractivoPotreros: React.FC<Props> = ({
             className="flex items-center gap-1.5 px-3.5 py-1.5 bg-[#24382C] hover:bg-[#343B2D] text-white text-xs font-bold rounded-xl transition-all shadow-sm"
           >
             <Plus className="w-3.5 h-3.5 text-[#83A653]" />
-            Nuevo Potrero
+            Nuevo Lote
           </button>
         </div>
       </div>
@@ -436,10 +436,10 @@ export const MapaInteractivoPotreros: React.FC<Props> = ({
         <div className="my-8 py-12 px-4 rounded-3xl border border-dashed border-[#DDDCD1] text-center bg-[#F7F7F2]/40">
           <Compass className="w-12 h-12 text-[#B6A77D] mx-auto mb-3 opacity-60" />
           <h4 className="text-base font-bold text-[#24382C] mb-1">
-            No hay potreros configurados para el mapa
+            No hay lotes configurados para el mapa
           </h4>
           <p className="text-xs text-[#74796D] max-w-md mx-auto mb-5">
-            Cree los potreros de su campo para visualizarlos en cuadrícula interactiva o cargue el mapa de demostración para probar el movimiento ágil de hacienda.
+            Cree los lotes de su campo para visualizarlos en cuadrícula interactiva o cargue el mapa de demostración para probar el movimiento ágil de hacienda.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3">
             <button
@@ -447,13 +447,13 @@ export const MapaInteractivoPotreros: React.FC<Props> = ({
               className="px-4 py-2 bg-[#83A653] hover:bg-[#536747] text-white text-xs font-bold rounded-xl transition-all shadow-sm flex items-center gap-2"
             >
               <Sparkles className="w-4 h-4" />
-              Cargar Demostración (4 Potreros y 4 Rodeos)
+              Cargar Demostración (4 Lotes y 4 Rodeos)
             </button>
             <button
               onClick={onAbrirNuevoPotrero}
               className="px-4 py-2 border border-[#DDDCD1] bg-white text-[#24382C] hover:bg-[#F7F7F2] text-xs font-semibold rounded-xl transition-all"
             >
-              Crear Potrero Manualmente
+              Crear Lote Manualmente
             </button>
           </div>
         </div>
@@ -543,7 +543,7 @@ export const MapaInteractivoPotreros: React.FC<Props> = ({
                       }`}
                     >
                       <p className="text-xs font-semibold text-[#74796D]">
-                        {isTargetCandidate ? '👉 Tocá aquí para mudar el rodeo' : 'Potrero libre (en descanso)'}
+                        {isTargetCandidate ? '👉 Tocá aquí para mudar el rodeo' : 'Lote libre (en descanso)'}
                       </p>
                     </div>
                   ) : (

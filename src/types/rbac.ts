@@ -154,7 +154,7 @@ export const CATALOGO_FUNCIONES: FuncionPermiso[] = [
     modulo: 'M3',
     codigo: 'FN-3.2',
     nombre: 'Carga Ganadera en Equivalente Vaca (EV/ha)',
-    descripcion: 'Semáforo de receptividad y pastoreo por potrero',
+    descripcion: 'Semáforo de receptividad y pastoreo por lote',
     categoria: 'operativo',
     esSensiblePrecio: false,
   },

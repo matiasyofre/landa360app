@@ -750,6 +750,32 @@ export const agricolaService = {
     return nuevaOT;
   },
 
+  async cambiarEstadoOT(
+    tenantId: string,
+    otId: string,
+    nuevoEstado: 'pendiente' | 'en_curso'
+  ): Promise<boolean> {
+    try {
+      await supabase
+        .from('ordenes_trabajo')
+        .update({
+          estado: nuevoEstado,
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', otId)
+        .eq('tenant_id', tenantId);
+    } catch (err) {
+      console.warn('Fallo Supabase cambiarEstadoOT:', err);
+    }
+
+    const actuales = await this.obtenerOTs(tenantId);
+    const actualizadas = actuales.map((o) =>
+      o.id === otId ? { ...o, estado: nuevoEstado } : o
+    );
+    setLocalItem(LOCAL_STORAGE_OTS, tenantId, actualizadas);
+    return true;
+  },
+
   async cerrarLaborOT(
     tenantId: string, 
     otId: string, 
