@@ -371,7 +371,33 @@ export const ganaderiaService = {
     }
     try {
       const parsed = JSON.parse(data);
-      return Array.isArray(parsed) ? parsed : [];
+      if (!Array.isArray(parsed)) return [];
+
+      // Sincronizar peso actual, última fecha y GDP desde el historial cronológico de pesadas
+      const pesadas = this.getPesadas();
+      if (pesadas.length === 0) return parsed;
+
+      const ultimaPorAnimal = new Map<string, PesadaAnimal>();
+      const ultimaGdpPorAnimal = new Map<string, number>();
+      for (const p of pesadas) {
+        if (!ultimaPorAnimal.has(p.animal_id)) {
+          ultimaPorAnimal.set(p.animal_id, p);
+        }
+        if (p.gdp_kg_dia !== undefined && !ultimaGdpPorAnimal.has(p.animal_id)) {
+          ultimaGdpPorAnimal.set(p.animal_id, p.gdp_kg_dia);
+        }
+      }
+
+      return parsed.map((a: Animal) => {
+        const ultima = ultimaPorAnimal.get(a.id);
+        if (!ultima) return a;
+        return {
+          ...a,
+          peso_actual_kg: ultima.peso_kg,
+          fecha_ultima_pesada: ultima.fecha,
+          gdp_historica_kg_dia: ultimaGdpPorAnimal.get(a.id) ?? 0,
+        };
+      });
     } catch {
       return [];
     }
