@@ -18,6 +18,7 @@ import { useInactivityLock } from './hooks/useInactivityLock';
 import { FloatingDockNav, NavModuleKey } from './components/FloatingDockNav';
 import { ModuleHeaderNav } from './components/ModuleHeaderNav';
 import { PermisoRestringidoCard } from './components/PermisoRestringidoCard';
+import { PwaInstallPrompt } from './components/PwaInstallPrompt';
 import {
   Building2,
   ShieldCheck,
@@ -384,6 +385,7 @@ export function App() {
   return (
     <AuthProvider>
       <DashboardView />
+      <PwaInstallPrompt />
     </AuthProvider>
   );
 }
