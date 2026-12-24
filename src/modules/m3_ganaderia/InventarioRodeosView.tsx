@@ -49,7 +49,7 @@ export const InventarioRodeosView: React.FC<Props> = ({ onSelectAnimal, onRefres
     categoria_id: categorias[0]?.id || '',
     rodeo_id: '',
     potrero_id: potreros[0]?.id || '',
-    raza: 'Angus Negro',
+    raza: 'Hereford',
     sexo: 'Hembra',
     peso_actual_kg: 400,
     origen: 'Propio (Nacido)',
@@ -70,7 +70,7 @@ export const InventarioRodeosView: React.FC<Props> = ({ onSelectAnimal, onRefres
       categoria_id: catsActuales[0]?.id || '',
       rodeo_id: primerRodeo?.id || '',
       potrero_id: primerRodeo?.potrero_id || potsActuales[0]?.id || '',
-      raza: 'Angus Negro',
+      raza: 'Hereford',
       sexo: 'Hembra',
       peso_actual_kg: 400,
       origen: 'Propio (Nacido)',
@@ -100,7 +100,7 @@ export const InventarioRodeosView: React.FC<Props> = ({ onSelectAnimal, onRefres
       rodeo_nombre: rod ? rod.nombre : 'General',
       potrero_id: potreroIdFinal,
       potrero_nombre: pot ? pot.nombre : undefined,
-      raza: nuevoAnimal.raza || 'Angus Negro',
+      raza: nuevoAnimal.raza || 'Hereford',
       sexo: nuevoAnimal.sexo || 'Hembra',
       peso_actual_kg: Number(nuevoAnimal.peso_actual_kg) || 0,
       fecha_ultima_pesada: new Date().toISOString().split('T')[0],
@@ -351,7 +351,7 @@ export const InventarioRodeosView: React.FC<Props> = ({ onSelectAnimal, onRefres
                 <th className="py-3 px-4">Chip RFID</th>
                 <th className="py-3 px-4">Categoría</th>
                 <th className="py-3 px-4">Rodeo</th>
-                <th className="py-3 px-4">Potrero Actual</th>
+                <th className="py-3 px-4">Lote Actual</th>
                 <th className="py-3 px-4 text-center">Condición</th>
                 <th className="py-3 px-4">Tacto</th>
                 <th className="py-3 px-4 text-right">Peso Actual</th>
@@ -522,7 +522,7 @@ export const InventarioRodeosView: React.FC<Props> = ({ onSelectAnimal, onRefres
               </div>
 
               <div>
-                <label className="block font-semibold text-[#343B2D] mb-1">Potrero Asignado</label>
+                <label className="block font-semibold text-[#343B2D] mb-1">Lote Asignado</label>
                 <select
                   value={nuevoAnimal.potrero_id || ''}
                   onChange={e => setNuevoAnimal({ ...nuevoAnimal, potrero_id: e.target.value })}

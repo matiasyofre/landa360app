@@ -3,6 +3,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { camposService } from './services/camposService';
 import { AuthScreen } from './modules/m1_nucleo/AuthScreen';
 import { OnboardingWizard } from './modules/m1_nucleo/OnboardingWizard';
+import { CamposManager } from './modules/m1_nucleo/CamposManager';
 import { ColaboradoresManager } from './modules/m1_nucleo/ColaboradoresManager';
 import { RolesManager } from './modules/m1_nucleo/RolesManager';
 import { AuditLogViewer } from './modules/m1_nucleo/AuditLogViewer';
@@ -68,7 +69,7 @@ function DashboardView() {
   const [moduloActivo, setModuloActivo] = useState<ModuleKey>(
     ENABLED_MODULES[ENABLED_MODULES.length - 1] ?? 'M1'
   );
-  const [activeTab, setActiveTab] = useState<'colaboradores' | 'roles' | 'auditoria' | 'respaldo' | 'parametros_agricolas' | 'parametros_generales'>('colaboradores');
+  const [activeTab, setActiveTab] = useState<'campos' | 'colaboradores' | 'roles' | 'auditoria' | 'respaldo' | 'parametros_agricolas' | 'parametros_generales'>('campos');
   const [navRequest, setNavRequest] = useState<{ mod: ModuleKey; tab?: string; seq: number }>({
     mod: ENABLED_MODULES[ENABLED_MODULES.length - 1] ?? 'M1',
     seq: 0,
@@ -300,8 +301,9 @@ function DashboardView() {
               groups={[
                 {
                   id: 'equipo',
-                  label: 'Equipo',
+                  label: 'Establecimiento & Equipo',
                   tabs: [
+                    { id: 'campos', label: 'Mis Campos', icon: Building2 },
                     { id: 'colaboradores', label: 'Colaboradores', icon: Users },
                     { id: 'roles', label: 'Roles y Permisos', icon: ShieldCheck },
                   ],
@@ -325,6 +327,7 @@ function DashboardView() {
               ]}
             >
               {/* Vistas Módulo 1 (controladas dinámicamente por permisos RBAC) */}
+              {activeTab === 'campos' && <CamposManager />}
               {activeTab === 'colaboradores' && <ColaboradoresManager />}
               {activeTab === 'roles' && <RolesManager enabledModules={ENABLED_MODULES} />}
               {activeTab === 'auditoria' && (

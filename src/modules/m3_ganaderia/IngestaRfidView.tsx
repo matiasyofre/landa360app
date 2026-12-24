@@ -402,7 +402,8 @@ export const IngestaRfidView: React.FC<Props> = ({ onLecturaConsolidada }) => {
           });
         }
       } else {
-        // Dar de alta nuevo animal registrado por la manga
+        // Dar de alta nuevo animal registrado por la manga (guardando peso detectado directamente)
+        const pesoInicial = l.peso && l.peso > 0 ? l.peso : 0;
         const nuevo: Animal = {
           id: `animal_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`,
           tenant_id: 'default',
@@ -411,13 +412,13 @@ export const IngestaRfidView: React.FC<Props> = ({ onLecturaConsolidada }) => {
           categoria_id: catDefault,
           rodeo_id: rodeoSeleccionado,
           potrero_id: potreroSeleccionado,
-          raza: 'Angus Negro',
+          raza: 'Hereford',
           sexo: 'Hembra',
-          peso_actual_kg: 0,
+          peso_actual_kg: pesoInicial,
           condicion_corporal: l.condicion,
           tacto: l.tacto,
           advertencia: l.advertencia,
-          fecha_ultima_pesada: undefined,
+          fecha_ultima_pesada: pesoInicial > 0 ? l.fecha : undefined,
           hora_ultima_pesada: l.hora,
           gdp_historica_kg_dia: 0,
           estado: 'Activo',
@@ -426,12 +427,12 @@ export const IngestaRfidView: React.FC<Props> = ({ onLecturaConsolidada }) => {
         };
         ganaderiaService.saveAnimal(nuevo);
 
-        if (l.peso && l.peso > 0) {
+        if (pesoInicial > 0) {
           ganaderiaService.registrarPesada({
             animal_id: nuevo.id,
             fecha: l.fecha,
             hora: l.hora,
-            peso_kg: l.peso,
+            peso_kg: pesoInicial,
             condicion_corporal: l.condicion,
             tacto: l.tacto,
             origen_pesada: 'Bastón RFID Tru-Test'
@@ -502,7 +503,7 @@ export const IngestaRfidView: React.FC<Props> = ({ onLecturaConsolidada }) => {
             </div>
 
             <div>
-              <label className="block font-semibold text-[#343B2D] mb-1">Potrero Post-Manga</label>
+              <label className="block font-semibold text-[#343B2D] mb-1">Lote Post-Manga</label>
               <select
                 value={potreroSeleccionado}
                 onChange={e => setPotreroSeleccionado(e.target.value)}

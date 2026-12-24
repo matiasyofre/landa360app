@@ -57,24 +57,22 @@ const DEFAULT_CATEGORIAS: CategoriaGanadera[] = [
 ];
 
 const DEFAULT_RODEOS: Rodeo[] = [
-  { id: 'rod-cria', tenant_id: 'default', nombre: 'Rodeo Cría General', finalidad: 'Cría', color_identificador: '#83A653', potrero_id: 'pot-1', potrero_nombre: 'Potrero 1 - La Laguna', observaciones: 'Vacas y vaquillonas de cría', activo: true },
-  { id: 'rod-invernada', tenant_id: 'default', nombre: 'Invernada Novillos', finalidad: 'Invernada / Engorde', color_identificador: '#536747', potrero_id: 'pot-2', potrero_nombre: 'Potrero 2 - El Trébol', observaciones: 'Engorde pastoril', activo: true },
-  { id: 'rod-recria', tenant_id: 'default', nombre: 'Vaquillonas Reposición', finalidad: 'Recría', color_identificador: '#B6A77D', potrero_id: 'pot-3', potrero_nombre: 'Potrero 3 - El Monte', observaciones: 'Hembras para reposición', activo: true },
+  { id: 'rod-cria', tenant_id: 'default', nombre: 'Rodeo Cría General', finalidad: 'Cría', color_identificador: '#83A653', potrero_id: 'pot-1', potrero_nombre: 'Lote 1 - La Laguna', observaciones: 'Vacas y vaquillonas de cría', activo: true },
+  { id: 'rod-invernada', tenant_id: 'default', nombre: 'Invernada Novillos', finalidad: 'Invernada / Engorde', color_identificador: '#536747', potrero_id: 'pot-2', potrero_nombre: 'Lote 2 - El Trébol', observaciones: 'Engorde pastoril', activo: true },
+  { id: 'rod-recria', tenant_id: 'default', nombre: 'Vaquillonas Reposición', finalidad: 'Recría', color_identificador: '#B6A77D', potrero_id: 'pot-3', potrero_nombre: 'Lote 3 - El Monte', observaciones: 'Hembras para reposición', activo: true },
 ];
 
 const DEFAULT_POTREROS: PotreroGanadero[] = [
-  { id: 'pot-1', tenant_id: 'default', nombre: 'Potrero 1 - La Laguna', superficie_ha: 110, recurso_forrajero: 'Pastura Cultivada Alfalfa', receptividad_objetivo_ev_ha: 1.0, dias_descanso_actual: 18, activo: true },
-  { id: 'pot-2', tenant_id: 'default', nombre: 'Potrero 2 - El Trébol', superficie_ha: 88, recurso_forrajero: 'Pastura Consociada', receptividad_objetivo_ev_ha: 0.9, dias_descanso_actual: 24, activo: true },
-  { id: 'pot-3', tenant_id: 'default', nombre: 'Potrero 3 - El Monte', superficie_ha: 120, recurso_forrajero: 'Campo Natural', receptividad_objetivo_ev_ha: 0.7, dias_descanso_actual: 32, activo: true },
+  { id: 'pot-1', tenant_id: 'default', nombre: 'Lote 1 - La Laguna', superficie_ha: 110, recurso_forrajero: 'Pastura Cultivada Alfalfa', receptividad_objetivo_ev_ha: 1.0, dias_descanso_actual: 18, activo: true },
+  { id: 'pot-2', tenant_id: 'default', nombre: 'Lote 2 - El Trébol', superficie_ha: 88, recurso_forrajero: 'Pastura Consociada', receptividad_objetivo_ev_ha: 0.9, dias_descanso_actual: 24, activo: true },
+  { id: 'pot-3', tenant_id: 'default', nombre: 'Lote 3 - El Monte', superficie_ha: 120, recurso_forrajero: 'Campo Natural', receptividad_objetivo_ev_ha: 0.7, dias_descanso_actual: 32, activo: true },
 ];
 
 const DEFAULT_RAZAS: RazaGanadera[] = [
-  { id: 'raz-1', tenant_id: 'default', nombre: 'Angus Negro', activo: true },
-  { id: 'raz-2', tenant_id: 'default', nombre: 'Angus Colorado', activo: true },
-  { id: 'raz-3', tenant_id: 'default', nombre: 'Hereford', activo: true },
-  { id: 'raz-4', tenant_id: 'default', nombre: 'Careta', activo: true },
-  { id: 'raz-5', tenant_id: 'default', nombre: 'Brangus', activo: true },
-  { id: 'raz-6', tenant_id: 'default', nombre: 'Braford', activo: true },
+  { id: 'raz-1', tenant_id: 'default', nombre: 'Hereford', activo: true },
+  { id: 'raz-2', tenant_id: 'default', nombre: 'Polled Hereford', activo: true },
+  { id: 'raz-3', tenant_id: 'default', nombre: 'Careta', activo: true },
+  { id: 'raz-4', tenant_id: 'default', nombre: 'Braford', activo: true },
 ];
 
 const DEFAULT_FARMACOS: FarmacoVeterinario[] = [
@@ -665,11 +663,25 @@ export const ganaderiaService = {
     const lineas = cleanContent.split(/\r?\n/).map(l => l.trim()).filter(l => l.length > 0);
     if (lineas.length === 0) return { lecturas: [], inconsistencias: [] };
 
-    // 2. Determinar separador
+    // 2. Determinar separador y soportar archivos mixtos (ej. ";EID,VID,Date,Time,NOTA;;")
     const primera = lineas[0];
+    const semiCount = (primera.match(/;/g) || []).length;
+    const commaCount = (primera.match(/,/g) || []).length;
+    const isMixedSemiComma = semiCount > 0 && commaCount >= 2;
     let sep = ',';
-    if (primera.includes(';') && (primera.match(/;/g)?.length || 0) >= (primera.match(/,/g)?.length || 0)) sep = ';';
+    if (!isMixedSemiComma && semiCount > 0 && semiCount >= commaCount) sep = ';';
     else if (primera.includes('\t')) sep = '\t';
+
+    const splitLine = (line: string): string[] => {
+      if (isMixedSemiComma) {
+        // Expande cada bloque separado por ';' que a su vez contenga ',' (formato Excel regional sobre Tru-Test)
+        return line
+          .split(';')
+          .flatMap((part) => (part.includes(',') ? part.split(',') : [part]))
+          .map((c) => c.trim().replace(/^["']|["']$/g, ''));
+      }
+      return line.split(sep).map((c) => c.trim().replace(/^["']|["']$/g, ''));
+    };
 
     // 3. Normalizar encabezados (quitar comillas, tildes y espacios)
     const normalizeHeader = (str: string) =>
@@ -679,19 +691,27 @@ export const ganaderiaService = {
         .replace(/["']/g, '')
         .trim();
 
-    const encabezados = primera.split(sep).map(normalizeHeader);
+    const encabezados = splitLine(primera).map(normalizeHeader);
 
-    // Mapeo exacto de columnas Tru-Test
-    // EID, VID, Date, Time, ADVERTENCIA, CONDICIÓN, TACTO, NOTA
+    // Mapeo amplio de columnas Tru-Test / balanzas electrónicas
     const idxEid = encabezados.findIndex(h => /^(eid|rfid|chip|tag|transponder)$/.test(h) || h.includes('eid') || h.includes('rfid'));
-    const idxVid = encabezados.findIndex(h => /^(vid|visual|caravana|arete)$/.test(h) || h.includes('vid') || h.includes('visual'));
-    const idxDate = encabezados.findIndex(h => /^(date|fecha)$/.test(h));
-    const idxTime = encabezados.findIndex(h => /^(time|hora)$/.test(h));
-    const idxPeso = encabezados.findIndex(h => /^(peso|weight|kg|kilos)$/.test(h));
+    const idxVid = encabezados.findIndex(h => /^(vid|visual|caravana|arete)$/.test(h) || h.includes('vid') || h.includes('visual') || h.includes('caravana'));
+    const idxDate = encabezados.findIndex(h => /^(date|fecha)$/.test(h) || h.includes('fecha') || h.includes('date'));
+    const idxTime = encabezados.findIndex(h => /^(time|hora)$/.test(h) || h.includes('hora') || h.includes('time'));
+    const idxPeso = encabezados.findIndex(
+      h =>
+        !h.includes('fecha') &&
+        !h.includes('date') &&
+        (/^(peso|weight|kg|kilos|lwt|wt|pv)$/.test(h) ||
+          h.includes('peso') ||
+          h.includes('weight') ||
+          h.includes('kilo') ||
+          /\bkg\b/.test(h))
+    );
     const idxCondicion = encabezados.findIndex(h => h.includes('condicion') || h === 'cc');
     const idxTacto = encabezados.findIndex(h => h.includes('tacto') || h.includes('reprod') || h.includes('prenez'));
     const idxAdvertencia = encabezados.findIndex(h => h.includes('advertencia') || h.includes('alerta') || h.includes('warning'));
-    const idxNota = encabezados.findIndex(h => /^(nota|note|observaciones|notas)$/.test(h));
+    const idxNota = encabezados.findIndex(h => /^(nota|note|observaciones|notas)$/.test(h) || h.includes('nota'));
 
     const animalesExistentes = this.getAnimales();
     const lecturas: LecturaRFID[] = [];
@@ -700,9 +720,20 @@ export const ganaderiaService = {
 
     const startIdx = idxEid >= 0 || idxVid >= 0 ? 1 : 0;
 
+    const parsePesoNumero = (raw?: string): number | undefined => {
+      if (!raw) return undefined;
+      const cleaned = raw
+        .replace(/kg|kilos/gi, '')
+        .replace(/\s+/g, '')
+        .replace(',', '.')
+        .trim();
+      if (!/^\d+(\.\d+)?$/.test(cleaned)) return undefined;
+      const num = parseFloat(cleaned);
+      return !isNaN(num) && num >= 20 && num <= 1500 ? num : undefined;
+    };
+
     for (let i = startIdx; i < lineas.length; i++) {
-      const rawCols = lineas[i].split(sep);
-      const cols = rawCols.map(c => c.trim().replace(/^["']|["']$/g, ''));
+      const cols = splitLine(lineas[i]);
       if (cols.length < 2) continue;
 
       const eidRaw = idxEid >= 0 ? cols[idxEid] : cols[0];
@@ -718,23 +749,30 @@ export const ganaderiaService = {
       const eid = eidRaw ? eidRaw.trim() : '';
       const vid = vidRaw ? vidRaw.trim() : (eid ? `CAR-${eid.slice(-4)}` : `V-${i}`);
 
-      // LÓGICA DE DETECCIÓN DE PESO:
-      // En Tru-Test (como en Sesion4.csv), el peso a menudo se almacena en la columna NOTA
-      // Ejemplo: "290", "260", "2 10" (con espacio tipográfico), etc.
+      // LÓGICA DE DETECCIÓN DE PESO (columna explícita, columna NOTA o columna final sin encabezado)
       let pesoDetectado: number | undefined = undefined;
       let notaTexto: string | undefined = notaRaw;
 
       if (idxPeso >= 0 && cols[idxPeso]) {
-        const val = parseFloat(cols[idxPeso].replace(/\s+/g, '').replace(',', '.'));
-        if (!isNaN(val) && val > 0) pesoDetectado = val;
-      } else if (notaRaw) {
-        // Limpiar espacios en números como "2 10" -> "210"
-        const cleanNota = notaRaw.replace(/\s+/g, '').replace(',', '.');
-        const numVal = parseFloat(cleanNota);
-        // Si es un número válido entre 30 y 1500, corresponde al peso de la manga
-        if (!isNaN(numVal) && numVal >= 30 && numVal <= 1500) {
-          pesoDetectado = numVal;
+        const val = parsePesoNumero(cols[idxPeso]);
+        if (val !== undefined) pesoDetectado = val;
+      }
+      if (pesoDetectado === undefined && notaRaw) {
+        const val = parsePesoNumero(notaRaw);
+        if (val !== undefined) {
+          pesoDetectado = val;
           notaTexto = undefined; // El valor era el peso
+        }
+      }
+      if (pesoDetectado === undefined) {
+        // Fallback: revisar columnas extra sin encabezado (ej. exportaciones mixtas con peso al final)
+        for (let c = cols.length - 1; c >= 0; c--) {
+          if (c === idxEid || c === idxVid || c === idxDate || c === idxTime || c === idxCondicion) continue;
+          const val = parsePesoNumero(cols[c]);
+          if (val !== undefined) {
+            pesoDetectado = val;
+            break;
+          }
         }
       }
 

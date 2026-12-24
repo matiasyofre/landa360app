@@ -238,7 +238,7 @@ export const PlanSanitarioView: React.FC = () => {
               <tr>
                 <th className="py-3 px-4">Fecha</th>
                 <th className="py-3 px-4">Fármaco Aplicado</th>
-                <th className="py-3 px-4">Rodeo / Potrero</th>
+                <th className="py-3 px-4">Rodeo / Lote</th>
                 <th className="py-3 px-4 text-right">Cabezas</th>
                 <th className="py-3 px-4">Dosis / Vía</th>
                 <th className="py-3 px-4">Carencia Faena</th>

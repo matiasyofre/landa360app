@@ -71,7 +71,7 @@ export const ModuloGanaderoHub: React.FC<Props> = ({
       <ModuleHeaderNav
         icon={Beef}
         title="Ganadería & Trazabilidad RFID"
-        subtitle="Control de rodeos y cría IATF, mapa táctico de potreros (EV/ha), bastón electrónico, pesadas GDP, sanidad y costos."
+        subtitle="Control de rodeos y cría IATF, mapa táctico de lotes (EV/ha), bastón electrónico, pesadas GDP, sanidad y costos."
         activeTab={activeTab}
         onTabChange={setActiveTab}
         groups={[
@@ -80,7 +80,7 @@ export const ModuloGanaderoHub: React.FC<Props> = ({
             label: 'Pastoreo',
             tabs: [
               { id: 'inventario', label: 'Inventario', icon: Users },
-              { id: 'potreros', label: 'Potreros', icon: Compass },
+              { id: 'potreros', label: 'Lotes', icon: Compass },
             ],
           },
           {
@@ -122,7 +122,7 @@ export const ModuloGanaderoHub: React.FC<Props> = ({
             ) : (
               <PermisoRestringidoCard
                 codigo="FN-3.2"
-                titulo="Potreros y Carga Ganadera Restringidos"
+                titulo="Lotes y Carga Ganadera Restringidos"
                 descripcion="Tu rol actual no tiene habilitado el permiso FN-3.2 (Carga Ganadera en Equivalente Vaca EV/ha)."
               />
             )

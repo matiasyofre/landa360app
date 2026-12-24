@@ -1,13 +1,16 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import JSZip from 'jszip';
 import { parsearKMLString, agricolaService } from '../../services/agricolaService';
+import { camposService, CampoEstablecimiento } from '../../services/camposService';
 import { Cultivo, AptitudLote } from '../../types/agricola';
 import { 
   Upload, 
   MapPin, 
   CheckCircle2, 
   X, 
-  AlertCircle
+  AlertCircle,
+  Building2,
+  Layers
 } from 'lucide-react';
 
 interface Props {
@@ -45,6 +48,24 @@ export const KmlImporterModal: React.FC<Props> = ({
   const [guardando, setGuardando] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  // Diferenciación explícita: importar KML como Lotes de un Campo existente vs crear un Campo Nuevo
+  const [modoImportacion, setModoImportacion] = useState<'lotes' | 'campo'>('lotes');
+  const [camposDisponibles, setCamposDisponibles] = useState<CampoEstablecimiento[]>(() =>
+    camposService.getCampos(tenantId)
+  );
+  const [campoDestinoId, setCampoDestinoId] = useState<string>(campoId || camposDisponibles[0]?.id || '');
+  const [nuevoCampoNombre, setNuevoCampoNombre] = useState<string>('');
+  const [nuevoCampoLocalidad, setNuevoCampoLocalidad] = useState<string>('');
+  const [crearPoligonosComoLotes, setCrearPoligonosComoLotes] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (isOpen) {
+      const lista = camposService.getCampos(tenantId);
+      setCamposDisponibles(lista);
+      setCampoDestinoId(campoId || lista[0]?.id || '');
+    }
+  }, [isOpen, tenantId, campoId]);
+
   if (!isOpen) return null;
 
   const procesarKMLText = (text: string, name: string) => {
@@ -69,6 +90,13 @@ export const KmlImporterModal: React.FC<Props> = ({
 
       setLotes(detectados);
       setFileName(name);
+      if (!nuevoCampoNombre) {
+        const baseName = detectados.length === 1
+          ? detectados[0].nombre
+          : name.replace(/\.(kml|kmz)$/i, '');
+        setNuevoCampoNombre(baseName);
+      }
+      setCrearPoligonosComoLotes(detectados.length > 1);
     } catch (err: any) {
       setErrorMsg(`Error al procesar el archivo KML: ${err.message}`);
     }
@@ -102,12 +130,54 @@ export const KmlImporterModal: React.FC<Props> = ({
   const handleGuardarLotes = async () => {
     if (lotes.length === 0) return;
     setGuardando(true);
+    setErrorMsg(null);
     try {
-      const lotesParaGuardar = lotes.map(l => {
-        const cultivo = cultivos.find(c => c.id === l.cultivoId);
+      if (modoImportacion === 'campo') {
+        const nombreCampoFinal = nuevoCampoNombre.trim() || fileName.replace(/\.(kml|kmz)$/i, '') || 'Nuevo Campo';
+        const nuevoCampoId = `campo_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+        camposService.saveCampo(
+          {
+            id: nuevoCampoId,
+            tenantId,
+            nombre: nombreCampoFinal,
+            localidad: nuevoCampoLocalidad.trim(),
+            superficieHa: Number(totalHa.toFixed(2)),
+            notas: `Campo importado desde ${fileName} (WGS84)`,
+            activo: true,
+          },
+          tenantId
+        );
+
+        if (crearPoligonosComoLotes) {
+          const lotesParaGuardar = lotes.map((l) => {
+            const cultivo = cultivos.find((c) => c.id === l.cultivoId);
+            return {
+              campoId: nuevoCampoId,
+              campoNombre: nombreCampoFinal,
+              campanaId: campanaActivaId,
+              cultivoId: l.cultivoId,
+              nombre: l.nombre,
+              superficieHa: l.superficieHa,
+              aptitud: l.aptitud,
+              poligonoGeo: l.geojson,
+              colorHex: cultivo?.colorHex || '#83A653',
+              notas: `Importado de ${fileName} con precisión geodésica WGS84`,
+            };
+          });
+          await agricolaService.guardarLotesBatch(tenantId, lotesParaGuardar);
+        }
+
+        onSuccess();
+        onClose();
+        return;
+      }
+
+      const campoElegido = camposDisponibles.find((c) => c.id === campoDestinoId);
+      const lotesParaGuardar = lotes.map((l) => {
+        const cultivo = cultivos.find((c) => c.id === l.cultivoId);
         return {
-          campoId,
-          campoNombre,
+          campoId: campoElegido?.id || campoId,
+          campoNombre: campoElegido?.nombre || campoNombre,
           campanaId: campanaActivaId,
           cultivoId: l.cultivoId,
           nombre: l.nombre,
@@ -115,7 +185,7 @@ export const KmlImporterModal: React.FC<Props> = ({
           aptitud: l.aptitud,
           poligonoGeo: l.geojson,
           colorHex: cultivo?.colorHex || '#83A653',
-          notas: `Importado de ${fileName} con precisión geodésica WGS84`
+          notas: `Importado de ${fileName} con precisión geodésica WGS84`,
         };
       });
 
@@ -162,6 +232,105 @@ export const KmlImporterModal: React.FC<Props> = ({
             <div className="p-3 bg-campo-error/15 text-campo-error border border-campo-error/30 rounded-xl text-xs flex items-center gap-2">
               <AlertCircle className="w-4 h-4 flex-shrink-0" />
               <span>{errorMsg}</span>
+            </div>
+          )}
+
+          {/* Selector de Tipo de Importación: Lotes dentro de un Campo vs Campo Nuevo */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={() => setModoImportacion('lotes')}
+              className={`p-3 rounded-xl border text-left transition-all flex items-start gap-2.5 ${
+                modoImportacion === 'lotes'
+                  ? 'bg-campo-arena border-campo-verde shadow-xs'
+                  : 'bg-campo-blanco border-campo-borde hover:border-campo-oliva'
+              }`}
+            >
+              <Layers className="w-4 h-4 text-campo-verde shrink-0 mt-0.5" />
+              <div>
+                <span className="text-xs font-bold text-campo-texto block">Importar como Lotes</span>
+                <span className="text-[11px] text-campo-muted block">
+                  Agrega los polígonos como lotes dentro de un campo ya creado.
+                </span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setModoImportacion('campo')}
+              className={`p-3 rounded-xl border text-left transition-all flex items-start gap-2.5 ${
+                modoImportacion === 'campo'
+                  ? 'bg-campo-arena border-campo-verde shadow-xs'
+                  : 'bg-campo-blanco border-campo-borde hover:border-campo-oliva'
+              }`}
+            >
+              <Building2 className="w-4 h-4 text-campo-oliva shrink-0 mt-0.5" />
+              <div>
+                <span className="text-xs font-bold text-campo-texto block">Crear Campo Nuevo</span>
+                <span className="text-[11px] text-campo-muted block">
+                  Registra el KML como un establecimiento agrupador (y opcionalmente sus lotes).
+                </span>
+              </div>
+            </button>
+          </div>
+
+          {modoImportacion === 'lotes' ? (
+            <div className="bg-campo-blanco border border-campo-borde rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+              <span className="font-semibold text-campo-texto flex items-center gap-1.5">
+                <Building2 className="w-4 h-4 text-campo-oliva" />
+                Campo destino para estos lotes:
+              </span>
+              <select
+                value={campoDestinoId}
+                onChange={(e) => setCampoDestinoId(e.target.value)}
+                className="px-3 py-1.5 bg-campo-card border border-campo-borde rounded-lg text-xs font-bold text-campo-texto focus:outline-none focus:border-campo-verde"
+              >
+                {camposDisponibles.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.nombre}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : (
+            <div className="bg-campo-blanco border border-campo-borde rounded-xl p-3.5 space-y-2.5 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="text-[10px] font-bold uppercase text-campo-muted block mb-1">
+                    Nombre del Campo Nuevo *
+                  </label>
+                  <input
+                    type="text"
+                    value={nuevoCampoNombre}
+                    onChange={(e) => setNuevoCampoNombre(e.target.value)}
+                    placeholder="Ej. Estancia Tunquelén"
+                    className="w-full px-3 py-1.5 bg-campo-card border border-campo-borde rounded-lg text-xs text-campo-texto font-semibold focus:outline-none focus:border-campo-verde"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-bold uppercase text-campo-muted block mb-1">
+                    Localidad / Partido (Opcional)
+                  </label>
+                  <input
+                    type="text"
+                    value={nuevoCampoLocalidad}
+                    onChange={(e) => setNuevoCampoLocalidad(e.target.value)}
+                    placeholder="Ej. 9 de Julio, Buenos Aires"
+                    className="w-full px-3 py-1.5 bg-campo-card border border-campo-borde rounded-lg text-xs text-campo-texto focus:outline-none focus:border-campo-verde"
+                  />
+                </div>
+              </div>
+              <label className="flex items-center gap-2 text-[11px] text-campo-texto cursor-pointer pt-1">
+                <input
+                  type="checkbox"
+                  checked={crearPoligonosComoLotes}
+                  onChange={(e) => setCrearPoligonosComoLotes(e.target.checked)}
+                  className="rounded border-campo-borde text-campo-verde focus:ring-campo-verde"
+                />
+                <span>
+                  Crear también los polígonos detectados como <strong>Lotes internos</strong> de este campo (desmarcar si el KML es solo el perímetro general del campo).
+                </span>
+              </label>
             </div>
           )}
 
@@ -304,7 +473,13 @@ export const KmlImporterModal: React.FC<Props> = ({
               ) : (
                 <>
                   <CheckCircle2 className="w-4 h-4" />
-                  <span>Guardar {lotes.length} Lote(s) en Catastro</span>
+                  <span>
+                    {modoImportacion === 'campo'
+                      ? crearPoligonosComoLotes
+                        ? `Crear Campo + ${lotes.length} Lote(s)`
+                        : 'Crear Campo Nuevo'
+                      : `Guardar ${lotes.length} Lote(s) en Catastro`}
+                  </span>
                 </>
               )}
             </button>

@@ -6,9 +6,6 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
 }
 
-const DISMISS_KEY = 'landa360_pwa_install_dismissed_at';
-const DISMISS_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000; // 7 días
-
 function isStandaloneMode(): boolean {
   if (typeof window === 'undefined') return false;
   const nav = window.navigator as Navigator & { standalone?: boolean };
@@ -35,17 +32,6 @@ function detectIosInfo(): { isIos: boolean; isSafari: boolean } {
   return { isIos, isSafari };
 }
 
-function wasRecentlyDismissed(): boolean {
-  try {
-    const raw = localStorage.getItem(DISMISS_KEY);
-    if (!raw) return false;
-    const ts = Number(raw);
-    return Number.isFinite(ts) && Date.now() - ts < DISMISS_COOLDOWN_MS;
-  } catch {
-    return false;
-  }
-}
-
 export const PwaInstallPrompt: React.FC = () => {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [showIosGuide, setShowIosGuide] = useState(false);
@@ -53,7 +39,8 @@ export const PwaInstallPrompt: React.FC = () => {
   const [isInstalling, setIsInstalling] = useState(false);
 
   useEffect(() => {
-    if (isStandaloneMode() || wasRecentlyDismissed()) return;
+    // Mostrar siempre al abrir la página hasta que la app esté instalada en modo standalone
+    if (isStandaloneMode()) return;
 
     const { isIos, isSafari } = detectIosInfo();
     if (isIos) {
@@ -82,9 +69,7 @@ export const PwaInstallPrompt: React.FC = () => {
   }, []);
 
   const handleDismiss = () => {
-    try {
-      localStorage.setItem(DISMISS_KEY, String(Date.now()));
-    } catch {}
+    // Solo oculta durante la visita actual; al volver a abrir la app reaparece hasta instalarla
     setShowIosGuide(false);
     setDeferredPrompt(null);
   };
